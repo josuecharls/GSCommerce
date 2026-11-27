@@ -17,6 +17,8 @@
         public string? TicketSunat { get; set; }
         public string? Xml { get; set; }
         public int IdComprobante { get; set; }
+        /// <summary>True si IdComprobante corresponde a IdNc (nota de crédito).</summary>
+        public bool EsNota { get; set; }
         public string EstadoSunat { get; set; } = string.Empty;
 
     }

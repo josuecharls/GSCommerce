@@ -47,6 +47,35 @@ namespace GSCommerce.Client.Services
             }
         }
 
+        public async Task<(bool Success, string? Message)> ReenviarNotaCreditoSunatAsync(int idNc)
+        {
+            var response = await _http.PostAsync($"notascredito/reenviar-sunat/{idNc}", null);
+
+            if (response.IsSuccessStatusCode)
+            {
+                try
+                {
+                    var json = await response.Content.ReadFromJsonAsync<Dictionary<string, object>>();
+                    var mensaje = json?["mensaje"]?.ToString() ?? "Éxito";
+                    var serie = json?["serie"]?.ToString();
+                    var numero = json?["numero"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(serie) && !string.IsNullOrWhiteSpace(numero)
+                        && int.TryParse(numero, out var n))
+                    {
+                        return (true, $"{mensaje} ({serie}-{n:D8})");
+                    }
+                    return (true, mensaje);
+                }
+                catch
+                {
+                    return (true, "Nota de crédito enviada correctamente");
+                }
+            }
+
+            var errorMsg = await response.Content.ReadAsStringAsync();
+            return (false, string.IsNullOrWhiteSpace(errorMsg) ? "Error al reenviar" : errorMsg);
+        }
+
         public class ComprobantesSunatListResponse
         {
             public List<PendienteSunatDTO> Data { get; set; } = new();

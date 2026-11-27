@@ -71,15 +71,15 @@ namespace GSCommerceAPI.Controllers
         {
             var inicio = desde.Date;
             var finExclusivo = hasta.Date.AddDays(1);
+            var st = searchItem?.Trim();
 
             var query = _context.VListadoOc1s
                 .Where(o => o.FechaOc >= inicio && o.FechaOc < finExclusivo);
             if (idProveedor.HasValue && idProveedor.Value > 0)
                 query = query.Where(o => o.IdProveedor == idProveedor.Value);
 
-            if (!string.IsNullOrWhiteSpace(searchItem))
+            if (!string.IsNullOrWhiteSpace(st))
             {
-                var st = searchItem.Trim();
                 var ocIdsWithItem = _context.OrdenDeCompraDetalles
                     .Where(d => EF.Functions.Like(d.IdArticulo, $"%{st}%") || EF.Functions.Like(d.DescripcionArticulo, $"%{st}%"))
                     .Select(d => d.IdOc)
@@ -107,6 +107,11 @@ namespace GSCommerceAPI.Controllers
                 })
                 .ToListAsync();
 
+            // Los pagos PP- se listan desde Ingresos/Egresos (NumeroOC es char(7) y no cabe PP-{id} actuales).
+            lista = lista
+                .Where(o => !EsPagoProveedor(o.NumeroOc))
+                .ToList();
+
             var idsOc = lista.Select(l => l.IdOc).ToList();
             if (idsOc.Any())
             {
@@ -133,38 +138,118 @@ namespace GSCommerceAPI.Controllers
                 }
             }
 
-            var idsPagos = lista
-                .Where(x => x.NumeroOc.StartsWith("PP-", StringComparison.OrdinalIgnoreCase) && int.TryParse(x.NumeroOc[3..], out _))
-                .Select(x => int.Parse(x.NumeroOc[3..]))
-                .ToList();
+            var pagosQuery = _context.IngresosEgresosCabeceras
+                .AsNoTracking()
+                .Where(i => i.Naturaleza == "E"
+                    && i.Tipo == "PAGO PROVEEDORES"
+                    && i.Fecha >= inicio
+                    && i.Fecha < finExclusivo);
 
-            if (idsPagos.Any())
-            {
-                var egresosInfo = await _context.IngresosEgresosCabeceras
-                    .Include(i => i.IdAlmacenNavigation)
-                    .Where(i => idsPagos.Contains(i.IdIngresoEgreso))
-                    .Select(i => new { 
-                        i.IdIngresoEgreso, 
-                        Almacen = i.IdAlmacenNavigation.Nombre,
-                        i.Estado 
-                    })
-                    .ToDictionaryAsync(i => i.IdIngresoEgreso, i => new { i.Almacen, i.Estado });
+            if (idProveedor.HasValue && idProveedor.Value > 0)
+                pagosQuery = pagosQuery.Where(i => i.IdProveedor == idProveedor.Value);
 
-                foreach (var item in lista)
+            var pagosRaw = await pagosQuery
+                .Select(i => new
                 {
-                    if (item.NumeroOc.StartsWith("PP-", StringComparison.OrdinalIgnoreCase) && int.TryParse(item.NumeroOc[3..], out var idIe) && egresosInfo.TryGetValue(idIe, out var info))
+                    i.IdIngresoEgreso,
+                    i.IdProveedor,
+                    i.Fecha,
+                    i.Glosa,
+                    i.Monto,
+                    i.Estado,
+                    Almacen = i.IdAlmacenNavigation.Nombre
+                })
+                .ToListAsync();
+
+            if (pagosRaw.Count > 0)
+            {
+                var provIds = pagosRaw
+                    .Where(p => p.IdProveedor.HasValue && p.IdProveedor.Value > 0)
+                    .Select(p => p.IdProveedor!.Value)
+                    .Distinct()
+                    .ToList();
+
+                var proveedores = provIds.Count == 0
+                    ? new Dictionary<int, string>()
+                    : await _context.Proveedors
+                        .AsNoTracking()
+                        .Where(p => provIds.Contains(p.IdProveedor))
+                        .ToDictionaryAsync(p => p.IdProveedor, p => p.Nombre);
+
+                // OC espejo solo existe cuando PP-{id} cabe en char(7).
+                var numerosEspejo = pagosRaw
+                    .Select(p => $"PP-{p.IdIngresoEgreso}")
+                    .Where(n => n.Length <= 7)
+                    .ToList();
+
+                var ocPorNumero = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                if (numerosEspejo.Count > 0)
+                {
+                    var ocEspejo = await _context.OrdenDeCompraCabeceras
+                        .AsNoTracking()
+                        .Where(o => EF.Functions.Like(o.NumeroOc, "PP-%"))
+                        .Select(o => new { o.IdOc, o.NumeroOc })
+                        .ToListAsync();
+
+                    foreach (var oc in ocEspejo)
                     {
-                        item.Almacen = info.Almacen;
-                        // Si el egreso está anulado, marcar el estado como ANULADO
-                        if (info.Estado == "A" && item.Estado != "ANULADO")
-                        {
-                            item.Estado = "ANULADO";
-                        }
+                        var key = oc.NumeroOc.Trim();
+                        if (numerosEspejo.Contains(key, StringComparer.OrdinalIgnoreCase) && !ocPorNumero.ContainsKey(key))
+                            ocPorNumero[key] = oc.IdOc;
                     }
+                }
+
+                foreach (var p in pagosRaw)
+                {
+                    var nombreProveedor = p.IdProveedor.HasValue && proveedores.TryGetValue(p.IdProveedor.Value, out var nom)
+                        ? nom
+                        : string.Empty;
+
+                    if (!string.IsNullOrWhiteSpace(st))
+                    {
+                        var matchGlosa = !string.IsNullOrEmpty(p.Glosa) &&
+                            p.Glosa.Contains(st, StringComparison.OrdinalIgnoreCase);
+                        var matchProveedor = !string.IsNullOrEmpty(nombreProveedor) &&
+                            nombreProveedor.Contains(st, StringComparison.OrdinalIgnoreCase);
+                        var matchNumero = $"PP-{p.IdIngresoEgreso}".Contains(st, StringComparison.OrdinalIgnoreCase);
+                        if (!matchGlosa && !matchProveedor && !matchNumero)
+                            continue;
+                    }
+
+                    var numeroOc = $"PP-{p.IdIngresoEgreso}";
+                    ocPorNumero.TryGetValue(numeroOc, out var idOc);
+
+                    lista.Add(new OrdenCompraConsultaDTO
+                    {
+                        IdOc = idOc,
+                        IdProveedor = p.IdProveedor ?? 0,
+                        Nombre = nombreProveedor,
+                        NumeroOc = numeroOc,
+                        FechaOc = p.Fecha,
+                        FechaEntrega = p.Fecha,
+                        ImporteSubTotal = p.Monto,
+                        ImporteIgv = 0m,
+                        ImporteTotal = p.Monto,
+                        Estado = p.Estado == "A" ? "ANULADO" : "REGISTRADO",
+                        Almacen = p.Almacen,
+                        Glosa = p.Glosa ?? string.Empty
+                    });
                 }
             }
 
+            lista = lista
+                .OrderByDescending(o => o.FechaOc)
+                .ToList();
+
             return Ok(lista);
+        }
+
+        private static bool EsPagoProveedor(string? numeroOc)
+        {
+            if (string.IsNullOrWhiteSpace(numeroOc))
+                return false;
+
+            return numeroOc.TrimStart().StartsWith("PP-", StringComparison.OrdinalIgnoreCase);
         }
 
 

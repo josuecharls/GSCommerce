@@ -82,7 +82,8 @@ namespace GSCommerceAPI.Controllers
                     RespuestaSunat = f.RespuestaSunat,
                     TicketSunat = f.TicketSunat,
                     Xml = f.Xml,
-                    IdComprobante = f.IdComprobante
+                    IdComprobante = f.IdComprobante,
+                    EsNota = false
                 };
 
             // Notas de crédito — FE.EsNota = true (IdComprobante = IdNc)
@@ -114,7 +115,8 @@ namespace GSCommerceAPI.Controllers
                     RespuestaSunat = f.RespuestaSunat,
                     TicketSunat = f.TicketSunat,
                     Xml = f.Xml,
-                    IdComprobante = f.IdComprobante
+                    IdComprobante = f.IdComprobante,
+                    EsNota = true
                 };
 
             var query = ventasQuery.Concat(notasQuery);
@@ -173,6 +175,7 @@ namespace GSCommerceAPI.Controllers
                 TicketSunat = x.TicketSunat,
                 Xml = x.Xml,
                 IdComprobante = x.IdComprobante,
+                EsNota = x.EsNota,
                 EstadoSunat = x.EnviadoSunat == true
                     ? (x.Estado ? "Enviado" : "Rechazado")
                     : (string.IsNullOrWhiteSpace(x.RespuestaSunat) ? "Pendiente" : "Rechazado")
@@ -229,6 +232,7 @@ namespace GSCommerceAPI.Controllers
             public string? TicketSunat { get; set; }
             public string? Xml { get; set; }
             public int IdComprobante { get; set; }
+            public bool EsNota { get; set; }
         }
     }
 }

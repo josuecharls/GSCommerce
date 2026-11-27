@@ -442,6 +442,7 @@ namespace GSCommerceAPI.Controllers
                                 DescripcionItem = d.Descripcion,
                                 UnidadMedida = d.UnidadMedida,
                                 Cantidad = d.Cantidad,
+                                PrecioUnitarioConIGV = d.Precio,
                                 PrecioUnitarioSinIGV = cabecera.IdAlmacen == 1024 ? d.Precio : Math.Round(d.Precio / 1.18m, 2),
                                 IGV = cabecera.IdAlmacen == 1024 ? 0m : Math.Round((d.Precio * d.Cantidad) - (d.Precio * d.Cantidad / 1.18m), 2)
                             }).ToList()
@@ -475,6 +476,239 @@ namespace GSCommerceAPI.Controllers
                 var mensajeError = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
                 return StatusCode(500, $"💥 Error al emitir nota de crédito: {mensajeError}");
             }
+        }
+
+        /// <summary>
+        /// Reenvía a SUNAT una nota de crédito ya emitida (pendiente o rechazada).
+        /// Conserva el correlativo si nunca llegó a SUNAT; asigna uno nuevo solo si fue rechazada formalmente.
+        /// </summary>
+        [HttpPost("reenviar-sunat/{idNc:int}")]
+        [Authorize]
+        public async Task<IActionResult> ReenviarSunat(int idNc)
+        {
+            var cargo = User.FindFirst("Cargo")?.Value ?? string.Empty;
+            if (!string.Equals(cargo, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase))
+                return Forbid();
+
+            var cab = await _context.NotaDeCreditoCabeceras
+                .FirstOrDefaultAsync(n => n.IdNc == idNc);
+            if (cab == null)
+                return NotFound("Nota de crédito no encontrada.");
+
+            // NC manual/ticket no se declaran ante SUNAT
+            if (cab.IdTipoDocumento == 10 || cab.IdTipoDocumento == 11)
+                return BadRequest("Este tipo de nota de crédito no se envía a SUNAT.");
+
+            if (string.Equals(cab.Estado, "A", StringComparison.OrdinalIgnoreCase))
+                return BadRequest("La nota de crédito está anulada.");
+
+            var comp = await _context.Comprobantes
+                .FirstOrDefaultAsync(c => c.IdComprobante == idNc && c.EsNota);
+
+            if (comp != null && comp.EnviadoSunat == true && comp.Estado)
+                return BadRequest("La nota de crédito ya fue aceptada por SUNAT.");
+
+            // Localizar el comprobante original (para armar la referencia SUNAT y actualizar GeneroNc)
+            var generoNcActual = $"{cab.Serie}-{cab.Numero:D8}";
+            var original = await _context.ComprobanteDeVentaCabeceras
+                .FirstOrDefaultAsync(c => c.GeneroNc == generoNcActual && c.IdAlmacen == cab.IdAlmacen);
+
+            if (original == null && !string.IsNullOrWhiteSpace(cab.Referencia))
+            {
+                var partes = cab.Referencia.Split('-', 2);
+                if (partes.Length == 2 && int.TryParse(partes[1], out var numRef))
+                {
+                    var serieRef = partes[0].Trim();
+                    original = await _context.ComprobanteDeVentaCabeceras
+                        .FirstOrDefaultAsync(c =>
+                            c.IdAlmacen == cab.IdAlmacen &&
+                            c.Serie == serieRef &&
+                            c.Numero == numRef);
+                }
+            }
+
+            if (original == null)
+                return BadRequest("No se encontró el comprobante original referenciado por la nota de crédito.");
+
+            if (original.IdTipoDocumento != 1 && original.IdTipoDocumento != 2 && original.IdTipoDocumento != 5)
+                return BadRequest("El comprobante original no admite reenvío electrónico de nota de crédito.");
+
+            string tipoDocumentoReferenciaSunat = (original.IdTipoDocumento == 2 || original.IdTipoDocumento == 6)
+                ? "01"
+                : "03";
+
+            bool nuncaLlegoASunat = false;
+            if (comp == null)
+            {
+                nuncaLlegoASunat = true;
+            }
+            else if (string.IsNullOrWhiteSpace(comp.RespuestaSunat))
+            {
+                nuncaLlegoASunat = true;
+            }
+            else if (comp.RespuestaSunat.Contains("[-2]") ||
+                     comp.RespuestaSunat.Contains("\"-2\"") ||
+                     comp.RespuestaSunat.Contains("Error general al enviar a SUNAT") ||
+                     comp.RespuestaSunat.Contains("Error de conexión"))
+            {
+                nuncaLlegoASunat = true;
+            }
+            else if (comp.EnviadoSunat == false && comp.FechaEnvio == null)
+            {
+                nuncaLlegoASunat = true;
+            }
+
+            // Solo cambia metadatos FE / correlativo. No crea otra NC, no toca
+            // detalles, montos, stock, kardex ni caja.
+            var numeroAnterior = cab.Numero;
+
+            // Solo cambiar correlativo si llegó a SUNAT y fue rechazada formalmente
+            if (!nuncaLlegoASunat)
+            {
+                var serieCorr = await _context.SerieCorrelativos
+                    .FirstOrDefaultAsync(s => s.IdAlmacen == cab.IdAlmacen &&
+                                              s.IdTipoDocumentoVenta == cab.IdTipoDocumento &&
+                                              s.Serie == cab.Serie);
+
+                int nuevoNumero = serieCorr != null ? serieCorr.Correlativo + 1 : cab.Numero + 1;
+
+                // Evitar colisión si el correlativo quedó desfasado
+                while (await _context.NotaDeCreditoCabeceras.AnyAsync(n =>
+                           n.IdNc != cab.IdNc &&
+                           n.IdAlmacen == cab.IdAlmacen &&
+                           n.IdTipoDocumento == cab.IdTipoDocumento &&
+                           n.Serie == cab.Serie &&
+                           n.Numero == nuevoNumero &&
+                           n.Estado != "A"))
+                {
+                    nuevoNumero++;
+                }
+
+                cab.Numero = nuevoNumero;
+                if (serieCorr != null && serieCorr.Correlativo < nuevoNumero)
+                    serieCorr.Correlativo = nuevoNumero;
+
+                original.GeneroNc = $"{cab.Serie}-{cab.Numero:D8}";
+
+                // Si ya se canjeó como pago, actualizar la referencia Serie-Numero en el pago
+                if (cab.Empleada == true && numeroAnterior != cab.Numero)
+                {
+                    var datosAnterior = $"{cab.Serie}-{numeroAnterior:D8}";
+                    var datosAnteriorSinPad = $"{cab.Serie}-{numeroAnterior}";
+                    var datosNuevo = $"{cab.Serie}-{cab.Numero:D8}";
+
+                    var pagosNc = await _context.DetallePagoVenta
+                        .Where(p => p.IdTipoPagoVenta == 8 &&
+                                    (p.Datos == datosAnterior || p.Datos == datosAnteriorSinPad))
+                        .ToListAsync();
+
+                    foreach (var pago in pagosNc)
+                        pago.Datos = datosNuevo;
+                }
+            }
+
+            // Actualiza el registro FE existente (IdNc + EsNota); no inserta otro comprobante FE aquí.
+            // EnviarComprobante también hace upsert por IdComprobante+EsNota.
+            if (comp != null)
+            {
+                comp.EnviadoSunat = false;
+                comp.Estado = false;
+                comp.RespuestaSunat = null;
+                comp.TicketSunat = null;
+                comp.FechaEnvio = null;
+                comp.FechaRespuestaSunat = null;
+                comp.Hash = string.Empty;
+                comp.Xml = null;
+            }
+
+            await _context.SaveChangesAsync();
+
+            var almacen = await _context.Almacens.FirstOrDefaultAsync(a => a.IdAlmacen == cab.IdAlmacen);
+            if (almacen == null)
+                return BadRequest("Almacén no encontrado.");
+
+            var dpdParts = (almacen.Dpd ?? string.Empty).Split(new[] { '-', ',' }, StringSplitOptions.RemoveEmptyEntries);
+            string distrito = dpdParts.Length > 0 ? dpdParts[0].Trim() : string.Empty;
+            string provincia = dpdParts.Length > 1 ? dpdParts[1].Trim() : string.Empty;
+            string departamento = dpdParts.Length > 2 ? dpdParts[2].Trim() : string.Empty;
+
+            var descripcionNota = cab.IdMotivo switch
+            {
+                "01" => "DEVOLUCIÓN TOTAL",
+                "07" => "DEVOLUCIÓN POR ÍTEM",
+                "09" => "ANULACIÓN DE LA OPERACIÓN",
+                _ => "OTROS"
+            };
+
+            var detalles = await _context.NotaDeCreditoDetalles
+                .Where(d => d.IdNc == cab.IdNc)
+                .Select(d => new GSCommerceAPI.Models.SUNAT.DTOs.ComprobanteDetalleDTO
+                {
+                    Item = d.Item,
+                    CodigoItem = d.IdArticulo ?? string.Empty,
+                    DescripcionItem = d.Descripcion,
+                    UnidadMedida = d.UnidadMedida ?? "NIU",
+                    Cantidad = d.Cantidad ?? 0,
+                    PrecioUnitarioConIGV = d.Precio ?? 0m,
+                    PrecioUnitarioSinIGV = cab.IdAlmacen == 1024
+                        ? (d.Precio ?? 0m)
+                        : Math.Round((d.Precio ?? 0m) / 1.18m, 2),
+                    IGV = cab.IdAlmacen == 1024
+                        ? 0m
+                        : Math.Round(((d.Precio ?? 0m) * (d.Cantidad ?? 0)) - ((d.Precio ?? 0m) * (d.Cantidad ?? 0) / 1.18m), 2)
+                })
+                .ToListAsync();
+
+            if (!detalles.Any())
+                return BadRequest("La nota de crédito no tiene detalle para enviar.");
+
+            var comprobanteSunat = new GSCommerceAPI.Models.SUNAT.DTOs.ComprobanteCabeceraDTO
+            {
+                IdComprobante = cab.IdNc,
+                TipoDocumento = "07",
+                TipoNotaCredito = cab.IdMotivo ?? "01",
+                TipoDocumentoReferencia = tipoDocumentoReferenciaSunat,
+                SerieDocumentoReferencia =
+                    tipoDocumentoReferenciaSunat == "01"
+                        ? $"F{original.Serie}"
+                        : $"B{original.Serie}",
+                NumeroDocumentoReferencia = original.Numero,
+                DescripcionNotaCredito = descripcionNota,
+                Serie = cab.Serie,
+                Numero = cab.Numero,
+                FechaEmision = cab.Fecha,
+                HoraEmision = cab.Fecha.TimeOfDay,
+                Moneda = "PEN",
+                RucEmisor = almacen.Ruc ?? string.Empty,
+                RazonSocialEmisor = almacen.RazonSocial ?? string.Empty,
+                DireccionEmisor = almacen.Direccion ?? string.Empty,
+                UbigeoEmisor = almacen.Ubigeo ?? string.Empty,
+                DocumentoCliente = cab.Dniruc ?? string.Empty,
+                TipoDocumentoCliente = (cab.Dniruc != null && cab.Dniruc.Length == 11) ? "6" : "1",
+                NombreCliente = cab.Nombre,
+                DireccionCliente = cab.Direccion ?? string.Empty,
+                DepartamentoEmisor = departamento,
+                ProvinciaEmisor = provincia,
+                DistritoEmisor = distrito,
+                SubTotal = cab.SubTotal,
+                Igv = cab.Igv,
+                Total = cab.Total,
+                MontoLetras = ConvertirMontoALetras(cab.Total, "PEN"),
+                Detalles = detalles
+            };
+
+            if (cab.IdAlmacen == 1024)
+            {
+                comprobanteSunat.Igv = 0m;
+                comprobanteSunat.SubTotal = Math.Round(comprobanteSunat.Detalles.Sum(d => d.TotalSinIGV), 2);
+                comprobanteSunat.Total = comprobanteSunat.SubTotal;
+            }
+
+            var resp = await _facturacion.EnviarComprobante(comprobanteSunat);
+
+            return resp.exito
+                ? Ok(new { mensaje = resp.mensaje, numero = cab.Numero, serie = cab.Serie })
+                : BadRequest(resp.mensaje);
         }
 
         [HttpGet("buscar")]

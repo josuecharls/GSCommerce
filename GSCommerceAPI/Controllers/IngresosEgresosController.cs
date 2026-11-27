@@ -211,42 +211,47 @@ namespace GSCommerceAPI.Controllers
             // Actualizar saldos de caja para la fecha del egreso/ingreso
             await ActualizarSaldosCajaAsync(dto.IdUsuario, dto.IdAlmacen, dto.Fecha);
 
-            // Registrar también como Orden de Compra si es un egreso de pago a proveedores
+            // Registrar también como Orden de Compra si es un egreso de pago a proveedores.
+            // NumeroOC es char(7): solo se crea espejo cuando PP-{id} cabe; el listado ya sale de Ingresos/Egresos.
             if (cabecera.Naturaleza == "E" &&
                 cabecera.Tipo.Equals("PAGO PROVEEDORES", StringComparison.OrdinalIgnoreCase) &&
                 cabecera.IdProveedor.HasValue)
             {
-                var proveedor = await _context.Proveedors
-                    .FirstOrDefaultAsync(p => p.IdProveedor == cabecera.IdProveedor.Value);
-                if (proveedor != null)
+                var numeroOcPago = $"PP-{cabecera.IdIngresoEgreso}";
+                if (numeroOcPago.Length <= 7)
                 {
-                    var formaPago = dto.Detalles.FirstOrDefault()?.Forma ?? "EFECTIVO";
-                    var oc = new OrdenDeCompraCabecera
+                    var proveedor = await _context.Proveedors
+                        .FirstOrDefaultAsync(p => p.IdProveedor == cabecera.IdProveedor.Value);
+                    if (proveedor != null)
                     {
-                        IdProveedor = proveedor.IdProveedor,
-                        NumeroOc = $"PP-{cabecera.IdIngresoEgreso}",
-                        FechaOc = cabecera.Fecha,
-                        Rucproveedor = proveedor.Ruc ?? string.Empty,
-                        NombreProveedor = proveedor.Nombre,
-                        DireccionProveedor = proveedor.Direccion ?? string.Empty,
-                        Moneda = "PEN",
-                        TipoCambio = 1m,
-                        FormaPago = formaPago,
-                        SinIgv = false,
-                        FechaEntrega = cabecera.Fecha,
-                        Atencion = proveedor.Nombre,
-                        Glosa = cabecera.Glosa,
-                        ImporteSubTotal = cabecera.Monto,
-                        ImporteIgv = 0m,
-                        ImporteTotal = cabecera.Monto,
-                        EstadoEmision = true,
-                        EstadoAtencion = "TO",
-                        FechaAtencionTotal = cabecera.Fecha,
-                        IdUsuarioRegistra = cabecera.IdUsuario,
-                        FechaRegistra = DateTime.Now
-                    };
-                    _context.OrdenDeCompraCabeceras.Add(oc);
-                    await _context.SaveChangesAsync();
+                        var formaPago = dto.Detalles.FirstOrDefault()?.Forma ?? "EFECTIVO";
+                        var oc = new OrdenDeCompraCabecera
+                        {
+                            IdProveedor = proveedor.IdProveedor,
+                            NumeroOc = numeroOcPago,
+                            FechaOc = cabecera.Fecha,
+                            Rucproveedor = proveedor.Ruc ?? string.Empty,
+                            NombreProveedor = proveedor.Nombre,
+                            DireccionProveedor = proveedor.Direccion ?? string.Empty,
+                            Moneda = "PEN",
+                            TipoCambio = 1m,
+                            FormaPago = formaPago,
+                            SinIgv = false,
+                            FechaEntrega = cabecera.Fecha,
+                            Atencion = proveedor.Nombre,
+                            Glosa = cabecera.Glosa,
+                            ImporteSubTotal = cabecera.Monto,
+                            ImporteIgv = 0m,
+                            ImporteTotal = cabecera.Monto,
+                            EstadoEmision = true,
+                            EstadoAtencion = "TO",
+                            FechaAtencionTotal = cabecera.Fecha,
+                            IdUsuarioRegistra = cabecera.IdUsuario,
+                            FechaRegistra = DateTime.Now
+                        };
+                        _context.OrdenDeCompraCabeceras.Add(oc);
+                        await _context.SaveChangesAsync();
+                    }
                 }
             }
 
@@ -282,21 +287,26 @@ namespace GSCommerceAPI.Controllers
             registro.Estado = "A";
             await _context.SaveChangesAsync();
 
-            // Si es un Egreso tipo PAGO PROVEEDORES, anular también la orden de compra asociada
+            // Si es un Egreso tipo PAGO PROVEEDORES, anular también la orden de compra asociada (si existe espejo)
             if (registro.Naturaleza == "E" && 
                 registro.Tipo.Equals("PAGO PROVEEDORES", StringComparison.OrdinalIgnoreCase))
             {
-                // Buscar la orden de compra asociada (formato PP-{IdIngresoEgreso})
                 var numeroOc = $"PP-{registro.IdIngresoEgreso}";
-                var ordenCompra = await _context.OrdenDeCompraCabeceras
-                    .FirstOrDefaultAsync(oc => oc.NumeroOc == numeroOc);
-                
-                if (ordenCompra != null && ordenCompra.EstadoAtencion != "AN")
+                if (numeroOc.Length <= 7)
                 {
-                    ordenCompra.EstadoAtencion = "AN";
-                    ordenCompra.FechaAnulado = DateTime.Now;
-                    ordenCompra.FechaAtencionTotal = null;
-                    await _context.SaveChangesAsync();
+                    var ordenesEspejo = await _context.OrdenDeCompraCabeceras
+                        .Where(oc => EF.Functions.Like(oc.NumeroOc, "PP-%"))
+                        .ToListAsync();
+                    var ordenCompra = ordenesEspejo
+                        .FirstOrDefault(oc => string.Equals(oc.NumeroOc.Trim(), numeroOc, StringComparison.OrdinalIgnoreCase));
+
+                    if (ordenCompra != null && ordenCompra.EstadoAtencion != "AN")
+                    {
+                        ordenCompra.EstadoAtencion = "AN";
+                        ordenCompra.FechaAnulado = DateTime.Now;
+                        ordenCompra.FechaAtencionTotal = null;
+                        await _context.SaveChangesAsync();
+                    }
                 }
             }
             

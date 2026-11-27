@@ -127,7 +127,7 @@
                     <td>@o.ImporteTotal.ToString("C")</td>
                     <td>@o.Estado</td>
                     <td>
-                        <button class="btn btn-sm btn-info me-1" @onclick="() => VerDetalle(o.IdOc)">Ver</button>
+                        <button class="btn btn-sm btn-info me-1" @onclick="() => VerDetalle(o.IdOc)" disabled="@(o.IdOc <= 0)">Ver</button>
                         <button class="btn btn-sm btn-secondary" @onclick="() => VerFotoPago(o)">Foto</button>
                     </td>
                 </tr>
@@ -266,20 +266,16 @@
         switch (tipoFiltro)
         {
             case "ordenes":
-                ordenes = lista.Where(o => !o.NumeroOc.StartsWith("PP-", StringComparison.OrdinalIgnoreCase)).ToList();
+                ordenes = lista.Where(o => !EsPagoProveedor(o)).ToList();
                 pagos = new List<OrdenCompraConsultaDTO>();
                 break;
             case "pagos":
                 ordenes = new List<OrdenCompraConsultaDTO>();
-                // Filtrar pagos anulados (Estado = "ANULADO")
-                pagos = lista.Where(o => o.NumeroOc.StartsWith("PP-", StringComparison.OrdinalIgnoreCase) 
-                    && o.Estado != "ANULADO").ToList();
+                pagos = lista.Where(o => EsPagoProveedor(o) && !EsAnulado(o)).ToList();
                 break;
             default: // "todos"
-                ordenes = lista.Where(o => !o.NumeroOc.StartsWith("PP-", StringComparison.OrdinalIgnoreCase)).ToList();
-                // Filtrar pagos anulados (Estado = "ANULADO")
-                pagos = lista.Where(o => o.NumeroOc.StartsWith("PP-", StringComparison.OrdinalIgnoreCase) 
-                    && o.Estado != "ANULADO").ToList();
+                ordenes = lista.Where(o => !EsPagoProveedor(o)).ToList();
+                pagos = lista.Where(o => EsPagoProveedor(o) && !EsAnulado(o)).ToList();
                 break;
         }
         
@@ -469,11 +465,18 @@
         if (currentPagePagos < totalPagesPagos) currentPagePagos++;
     }
 
+    private static bool EsPagoProveedor(OrdenCompraConsultaDTO o) =>
+        !string.IsNullOrWhiteSpace(o.NumeroOc) &&
+        o.NumeroOc.TrimStart().StartsWith("PP-", StringComparison.OrdinalIgnoreCase);
+
+    private static bool EsAnulado(OrdenCompraConsultaDTO o) =>
+        string.Equals(o.Estado?.Trim(), "ANULADO", StringComparison.OrdinalIgnoreCase);
+
     private void VerFotoPago(OrdenCompraConsultaDTO o)
     {
-        if (!o.NumeroOc.StartsWith("PP-", StringComparison.OrdinalIgnoreCase))
+        if (!EsPagoProveedor(o))
             return;
-        if (int.TryParse(o.NumeroOc[3..], out var idIe))
+        if (int.TryParse(o.NumeroOc.Trim()[3..], out var idIe))
         {
             photoUrl = $"{Http.BaseAddress}IngresosEgresos/foto/{idIe}?t={DateTime.Now.Ticks}";
             showPhotoModal = true;
