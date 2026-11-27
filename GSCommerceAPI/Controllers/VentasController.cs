@@ -1166,15 +1166,16 @@ namespace GSCommerceAPI.Controllers
                 .Select(g => new { g.Key.IdArticulo, g.Key.IdAlmacen, Stock = g.Sum(s => s.Stock) })
                 .ToListAsync();
 
-            // Stock en almacén PRINCIPAL (IdAlmacen = 1009)
-            const int idAlmacenPrincipal = 1009;
-            var stockPrincipal = await _context.StockAlmacens
-                .AsNoTracking()
-                .Where(s => req.Ids.Contains(s.IdArticulo)
-                            && s.IdAlmacen == idAlmacenPrincipal)
-                .GroupBy(s => s.IdArticulo)
-                .Select(g => new { IdArticulo = g.Key, Stock = g.Sum(s => s.Stock) })
-                .ToDictionaryAsync(x => x.IdArticulo, x => x.Stock);
+            // Stock en almacén(es) PRINCIPAL (por nombre, no ID fijo)
+            var stockPrincipal = principalIds.Count == 0
+                ? new Dictionary<string, int>()
+                : await _context.StockAlmacens
+                    .AsNoTracking()
+                    .Where(s => req.Ids.Contains(s.IdArticulo)
+                                && principalIds.Contains(s.IdAlmacen))
+                    .GroupBy(s => s.IdArticulo)
+                    .Select(g => new { IdArticulo = g.Key, Stock = g.Sum(s => s.Stock) })
+                    .ToDictionaryAsync(x => x.IdArticulo, x => x.Stock);
 
             var respuesta = new List<Models.Reportes.ReporteArticuloRangoDTO>();
 
@@ -1219,7 +1220,11 @@ namespace GSCommerceAPI.Controllers
                     }
 
                     fila.TotalVentas = fila.VentasPorMes.Values.Sum();
-                    fila.PorcentajeVendida = fila.Ingreso > 0 ? Math.Round((decimal)fila.TotalVentas / fila.Ingreso * 100m, 2) : 0m;
+                    // % Mercadería vendida = Ventas / (Ventas + Stock) * 100 (sell-through)
+                    var disponibleFila = fila.TotalVentas + fila.Stock;
+                    fila.PorcentajeVendida = disponibleFila > 0
+                        ? Math.Round((decimal)fila.TotalVentas / disponibleFila * 100m, 2)
+                        : 0m;
 
                     filas.Add(fila);
                 }
@@ -1236,7 +1241,10 @@ namespace GSCommerceAPI.Controllers
                     tot.VentasPorMes[key] = filas.Sum(f => f.VentasPorMes[key]);
                 }
                 tot.TotalVentas = tot.VentasPorMes.Values.Sum();
-                tot.PorcentajeVendida = tot.Ingreso > 0 ? Math.Round((decimal)tot.TotalVentas / tot.Ingreso * 100m, 2) : 0m;
+                var disponibleTot = tot.TotalVentas + tot.Stock;
+                tot.PorcentajeVendida = disponibleTot > 0
+                    ? Math.Round((decimal)tot.TotalVentas / disponibleTot * 100m, 2)
+                    : 0m;
 
                 var descConTalla = art.Descripcion;
                 if (!string.IsNullOrWhiteSpace(art.Talla) &&
@@ -1757,10 +1765,12 @@ namespace GSCommerceAPI.Controllers
             int correlativoActual = serieCorr?.Correlativo ?? 0;
             int siguienteNumero = correlativoActual + 1;
 
-            // Verificar si el número ya está en uso (todos los comprobantes históricos, no solo del día actual)
-            // Usa la misma lógica que ObtenerNuevoNumeroSerieAsync para mantener consistencia
+            // Verificar si el número ya está en uso SOLO para el mismo tipo de documento.
+            // Factura y boleta pueden compartir el texto de serie (ej. 074 → F074/B074)
+            // y deben llevar correlativos independientes.
             bool numeroEnUso = await _context.ComprobanteDeVentaCabeceras
                 .AnyAsync(c => c.IdAlmacen == idAlmacen &&
+                              c.IdTipoDocumento == idTipoDocumento &&
                               c.Serie == serie &&
                               c.Numero == siguienteNumero &&
                               c.Estado != "A"); // Excluir anuladas
@@ -1771,6 +1781,7 @@ namespace GSCommerceAPI.Controllers
                 siguienteNumero++;
                 numeroEnUso = await _context.ComprobanteDeVentaCabeceras
                     .AnyAsync(c => c.IdAlmacen == idAlmacen &&
+                                  c.IdTipoDocumento == idTipoDocumento &&
                                   c.Serie == serie &&
                                   c.Numero == siguienteNumero &&
                                   c.Estado != "A");
@@ -2061,9 +2072,11 @@ namespace GSCommerceAPI.Controllers
                     tipoCambio = tc?.Venta ?? 1m;
                 }
 
-                // Validar que no exista un comprobante con la misma serie y número en este almacén
+                // Validar duplicado solo dentro del mismo tipo de documento
+                // (F074-N y B074-N son comprobantes distintos ante SUNAT)
                 var comprobanteExistente = await _context.ComprobanteDeVentaCabeceras
                     .AnyAsync(c => c.IdAlmacen == idAlmacen &&
+                                   c.IdTipoDocumento == ventaRegistro.TipoDocumento.IdTipoDocumentoVenta &&
                                    c.Serie == ventaRegistro.Cabecera.Serie &&
                                    c.Numero == nuevoNumero &&
                                    c.Estado != "A"); // Excluir anulados
@@ -2426,9 +2439,11 @@ namespace GSCommerceAPI.Controllers
 
             int siguienteNumero = correlativo + 1;
 
-            // Verificar si el número ya está en uso (todos los comprobantes históricos, no solo del día actual)
+            // Solo considerar ocupado si el número ya existe para el MISMO tipo de documento.
+            // Factura/boleta (y variantes) con el mismo texto de serie no deben desplazarse entre sí.
             bool numeroEnUso = await _context.ComprobanteDeVentaCabeceras
                 .AnyAsync(c => c.IdAlmacen == idAlmacen &&
+                              c.IdTipoDocumento == idTipoDocumento &&
                               c.Serie == serie &&
                               c.Numero == siguienteNumero &&
                               c.Estado != "A"); // Excluir anuladas
@@ -2439,6 +2454,7 @@ namespace GSCommerceAPI.Controllers
                 siguienteNumero++;
                 numeroEnUso = await _context.ComprobanteDeVentaCabeceras
                     .AnyAsync(c => c.IdAlmacen == idAlmacen &&
+                                  c.IdTipoDocumento == idTipoDocumento &&
                                   c.Serie == serie &&
                                   c.Numero == siguienteNumero &&
                                   c.Estado != "A");

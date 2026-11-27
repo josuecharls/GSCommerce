@@ -29,7 +29,7 @@ namespace GSCommerceAPI.Models.Reportes;
         public int TotalVentas { get; set; }
         public DateTime? FechaPrimerIngreso { get; set; }
         public int Stock { get; set; }
-        public decimal PorcentajeVendida { get; set; } // (TotalVentas / Ingreso)*100
+        public decimal PorcentajeVendida { get; set; } // (TotalVentas / (TotalVentas + Stock))*100
         public decimal PC { get; set; }
         public decimal PV { get; set; }
     }

@@ -395,6 +395,18 @@ else if (reportesVistaPrevia.Any())
         totalRow.Add("");
         rows.Add(totalRow.ToArray());
 
+        // Stock del almacén PRINCIPAL al final (como en la vista previa)
+        if (PuedeVerStockPrincipal)
+        {
+            // Columnas: ALMACEN, COD, INGRESO, Descripción, [meses...], TOTAL, Fch Ing, Stock, ...
+            var stockColIndex = 4 + r.Meses.Count + 2; // después de TOTAL y Fch Ing
+            var colCount = BuildHeaders(r).Length;
+            var stockPrincipalRow = Enumerable.Repeat<object>("", colCount).ToArray();
+            stockPrincipalRow[0] = "Stock PRINCIPAL";
+            stockPrincipalRow[stockColIndex] = r.StockPrincipal;
+            rows.Add(stockPrincipalRow);
+        }
+
         return rows;
     }
 
