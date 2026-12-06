@@ -758,6 +758,7 @@ namespace GSCommerceAPI.Controllers
             return idTipoPagoVenta switch
             {
                 9 => (CatQr, CostoQr),          // Online Yape
+                11 => (CatQr, CostoQr),         // Online Plin
                 4 => (CatLocal, CostoLocal),    // Tarjeta Visa (débito/crédito local)
                 5 => (CatExtranjera, CostoExtranjera), // MasterCard
                 6 => (CatExtranjera, CostoExtranjera), // American Express
@@ -2337,7 +2338,8 @@ namespace GSCommerceAPI.Controllers
         {
             if (descripcion.Contains("Efectivo", StringComparison.OrdinalIgnoreCase)) return 1;
             if (descripcion.Contains("Tarjeta", StringComparison.OrdinalIgnoreCase)) return 2;
-            if (descripcion.Contains("Yape", StringComparison.OrdinalIgnoreCase)) return 3;
+            if (descripcion.Contains("Yape", StringComparison.OrdinalIgnoreCase) ||
+                descripcion.Contains("Plin", StringComparison.OrdinalIgnoreCase)) return 3;
             if (descripcion.Contains("Transferencia", StringComparison.OrdinalIgnoreCase)) return 4;
             if (descripcion.Contains("Nota", StringComparison.OrdinalIgnoreCase)) return 5;
 

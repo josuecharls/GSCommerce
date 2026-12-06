@@ -72,7 +72,7 @@
                         <input id="codigoVerificacionInput" class="form-control" maxlength="4" @bind="codigoVerificacion" @bind:event="oninput" @ref="codigoVerificacionInputRef" @onkeydown="HandleCodigoKeyDown" @onkeydown:stopPropagation="true" />
                     </div>
                 }
-                @if (TipoPagoSeleccionado?.Descripcion.ToUpper().Contains("YAPE") == true)
+                @if (EsYapeOPlin)
                 {
                     <div class="mb-3">
                         <label>3 dígitos de verificación:</label>
@@ -159,9 +159,13 @@
     private decimal TotalPagado => pagos.Sum(p => p.Monto);
     private decimal MontoRestante => Math.Max(0, MontoTotal - TotalPagado);
 
+    private bool EsYapeOPlin =>
+        TipoPagoSeleccionado?.Descripcion?.Contains("Yape", StringComparison.OrdinalIgnoreCase) == true ||
+        TipoPagoSeleccionado?.Descripcion?.Contains("Plin", StringComparison.OrdinalIgnoreCase) == true;
+
     private bool EsTarjetaOYape =>
         TipoPagoSeleccionado?.Descripcion?.Contains("Tarjeta", StringComparison.OrdinalIgnoreCase) == true ||
-        TipoPagoSeleccionado?.Descripcion?.Contains("Yape", StringComparison.OrdinalIgnoreCase) == true;
+        EsYapeOPlin;
 
     private decimal? MaxMontoPago => EsTarjetaOYape ? MontoRestante : null;
 
@@ -298,9 +302,8 @@
         if (e.Key != "Enter") return;
 
         var esTarjeta = string.Equals(TipoPagoSeleccionado?.Tipo, "Tarjeta", StringComparison.OrdinalIgnoreCase);
-        var esYape = TipoPagoSeleccionado?.Descripcion?.Contains("Yape", StringComparison.OrdinalIgnoreCase) == true;
 
-        if (esTarjeta || esYape)
+        if (esTarjeta || EsYapeOPlin)
         {
             await FocusCodigoVerificacionAsync();
             return;
