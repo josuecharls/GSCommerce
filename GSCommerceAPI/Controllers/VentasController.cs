@@ -817,7 +817,7 @@ namespace GSCommerceAPI.Controllers
             var fechaInicio = new DateTime(anio, mes, 1);
             var fechaFinExclusiva = fechaInicio.AddMonths(1);
 
-            var tiposIzipay = new[] { 9, 4, 5, 6, 7 };
+            var tiposIzipay = new[] { 9, 11, 4, 5, 6, 7 };
 
             var registros = await (from cabecera in _context.ComprobanteDeVentaCabeceras.AsNoTracking()
                                    join pago in _context.VDetallePagoVenta1s.AsNoTracking()
@@ -897,7 +897,7 @@ namespace GSCommerceAPI.Controllers
             var fechaInicio = new DateTime(anioDesde, 1, 1);
             var fechaFinExclusiva = new DateTime(anioHasta, 1, 1).AddYears(1);
 
-            var tiposIzipay = new[] { 9, 4, 5, 6, 7 };
+            var tiposIzipay = new[] { 9, 11, 4, 5, 6, 7 };
 
             var registros = await (from cabecera in _context.ComprobanteDeVentaCabeceras.AsNoTracking()
                                    join pago in _context.VDetallePagoVenta1s.AsNoTracking()
@@ -1014,6 +1014,9 @@ namespace GSCommerceAPI.Controllers
                 .Where(a => a.Estado && !principalIds.Contains(a.IdAlmacen))
                 .ToDictionaryAsync(a => a.IdAlmacen, a => a.Nombre);
 
+            // Solo almacenes habilitados (Estado=1); evita filas huérfanas con Id numérico
+            var almacenesActivosIds = almacenesDic.Keys.ToList();
+
             var arts = await _context.Articulos
                 .AsNoTracking()
                 .Where(a => req.Ids.Contains(a.IdArticulo))
@@ -1027,6 +1030,7 @@ namespace GSCommerceAPI.Controllers
                          && d.IdComprobanteNavigation.Fecha >= desde
                          && d.IdComprobanteNavigation.Fecha < hastaExclusiva
                          && !principalIds.Contains(d.IdComprobanteNavigation.IdAlmacen)
+                         && almacenesActivosIds.Contains(d.IdComprobanteNavigation.IdAlmacen)
                          && (!idAlmacenFiltro.HasValue || d.IdComprobanteNavigation.IdAlmacen == idAlmacenFiltro.Value)
                          && !(d.IdComprobanteNavigation.Estado == "A"
                               && (string.IsNullOrEmpty(d.IdComprobanteNavigation.GeneroNc)
@@ -1057,6 +1061,7 @@ namespace GSCommerceAPI.Controllers
                             && k.Fecha >= desde
                             && k.Fecha < hastaExclusiva
                             && !principalIds.Contains(k.IdAlmacen)
+                            && almacenesActivosIds.Contains(k.IdAlmacen)
                             && (!idAlmacenFiltro.HasValue || k.IdAlmacen == idAlmacenFiltro.Value))
                 .Select(k => new
                 {
@@ -1135,6 +1140,7 @@ namespace GSCommerceAPI.Controllers
                             && k.Fecha >= desde
                             && k.Fecha < hastaExclusiva
                             && !principalIds.Contains(k.IdAlmacen)
+                            && almacenesActivosIds.Contains(k.IdAlmacen)
                             && (!idAlmacenFiltro.HasValue || k.IdAlmacen == idAlmacenFiltro.Value))
                 .GroupBy(k => new { k.IdArticulo, k.IdAlmacen })
                 .Select(g => new {
@@ -1157,11 +1163,12 @@ namespace GSCommerceAPI.Controllers
                 })
                 .ToList();
 
-            // Stock actual (excluyendo PRINCIPAL)
+            // Stock actual (excluyendo PRINCIPAL y almacenes deshabilitados)
             var stock = await _context.StockAlmacens
                 .AsNoTracking()
                 .Where(s => req.Ids.Contains(s.IdArticulo)
                             && !principalIds.Contains(s.IdAlmacen)
+                            && almacenesActivosIds.Contains(s.IdAlmacen)
                             && (!idAlmacenFiltro.HasValue || s.IdAlmacen == idAlmacenFiltro.Value))
                 .GroupBy(s => new { s.IdArticulo, s.IdAlmacen })
                 .Select(g => new { g.Key.IdArticulo, g.Key.IdAlmacen, Stock = g.Sum(s => s.Stock) })
@@ -1182,18 +1189,19 @@ namespace GSCommerceAPI.Controllers
 
             foreach (var art in arts)
             {
-                // almacenes involucrados (por ventas, ingresos o stock)
+                // almacenes involucrados (solo habilitados: ya filtrados en ventas/ingresos/stock)
                 var almacenesArt = ventas.Where(v => v.IdArticulo == art.IdArticulo).Select(v => v.IdAlmacen)
                     .Concat(ingresosAgg.Where(i => i.IdArticulo == art.IdArticulo).Select(i => i.IdAlmacen))
                     .Concat(stock.Where(s => s.IdArticulo == art.IdArticulo).Select(s => s.IdAlmacen))
                     .Distinct()
+                    .Where(id => almacenesDic.ContainsKey(id))
                     .ToList();
 
                 var filas = new List<Models.Reportes.FilaAlmacenDTO>();
 
                 foreach (var idAlm in almacenesArt)
                 {
-                    var nombre = almacenesDic.TryGetValue(idAlm, out var nm) ? nm : idAlm.ToString();
+                    var nombre = almacenesDic[idAlm];
 
                     var ing = ingresosAgg.FirstOrDefault(i => i.IdArticulo == art.IdArticulo && i.IdAlmacen == idAlm);
                     var st = stock.FirstOrDefault(s => s.IdArticulo == art.IdArticulo && s.IdAlmacen == idAlm);
@@ -2351,12 +2359,14 @@ namespace GSCommerceAPI.Controllers
         {
             var fechaInicio = desde ?? DateTime.Today;
             var fechaFin = hasta ?? DateTime.Today;
+            var almacenesActivos = await ObtenerIdsAlmacenesActivosAsync();
 
             var query = from c in _context.ComprobanteDeVentaCabeceras
                         join p in _context.Personals on c.IdVendedor equals p.IdPersonal into gj
                         from p in gj.DefaultIfEmpty()
                         where c.Fecha.Date >= fechaInicio.Date && c.Fecha.Date <= fechaFin.Date
                               && c.Estado == "E"
+                              && almacenesActivos.Contains(c.IdAlmacen)
                               && (idAlmacen == null || c.IdAlmacen == idAlmacen)
                         select new { c, p };
 
@@ -2406,10 +2416,17 @@ namespace GSCommerceAPI.Controllers
                 d.PorcentajeVenta = totalVentas == 0 ? 0 : (d.Venta / totalVentas) * 100;
             }
 
+            var almacenesActivosIds = await _context.Almacens
+                .AsNoTracking()
+                .Where(a => a.Estado)
+                .Select(a => a.IdAlmacen)
+                .ToListAsync();
+
             var totalVentasMensual = await _context.ComprobanteDeVentaDetalles
                 .Where(d => d.IdArticulo == idArticulo &&
                             d.IdComprobanteNavigation.Fecha.Month == mes &&
-                            d.IdComprobanteNavigation.Fecha.Year == anio)
+                            d.IdComprobanteNavigation.Fecha.Year == anio &&
+                            almacenesActivosIds.Contains(d.IdComprobanteNavigation.IdAlmacen))
                 .GroupBy(d => d.IdComprobanteNavigation.IdAlmacen)
                 .Select(g => new ResumenVentasMensualDTO
                 {
@@ -2484,26 +2501,16 @@ namespace GSCommerceAPI.Controllers
             var dia = (fecha ?? DateTime.Today).Date;
             var fechaOnly = DateOnly.FromDateTime(dia);
 
+            var almacenesActivos = await ObtenerIdsAlmacenesActivosAsync();
+
             var query = from c in _context.ComprobanteDeVentaCabeceras
                         join p in _context.Personals on c.IdVendedor equals p.IdPersonal
                         where c.Fecha.Date == dia
                               && c.Estado == "E"
+                              && almacenesActivos.Contains(c.IdAlmacen)
                         select new { c, p, TotalArticulos = c.ComprobanteDeVentaDetalles
                             .Where(d => !d.Descripcion.StartsWith("DESCUENTO") && !d.Descripcion.StartsWith("DSCTO") && !d.Descripcion.StartsWith("DESC"))
                             .Sum(d => (int?)d.Cantidad) ?? 0 };
-/*
-                        select new
-                        {
-                            c,
-                            p,
-                            TotalArticulos = c.ComprobanteDeVentaDetalles
-                                .Where(d =>
-                                    !d.Descripcion.StartsWith("DESC") &&
-                                    !d.Descripcion.StartsWith("DSCTO") &&
-                                    !d.Descripcion.StartsWith("DESCUENTO"))
-                                .Sum(d => d.Cantidad)
-                        };
-*/
 
             if (porAlmacen && idAlmacen.HasValue)
             {
@@ -2589,11 +2596,13 @@ namespace GSCommerceAPI.Controllers
 
             var inicio = (desde ?? DateTime.Today).Date;
             var fin = (hasta ?? DateTime.Today).Date;
+            var almacenesActivos = await ObtenerIdsAlmacenesActivosAsync();
 
             var query = from c in _context.ComprobanteDeVentaCabeceras
                         join p in _context.Personals on c.IdVendedor equals p.IdPersonal
                         where c.Fecha.Date >= inicio && c.Fecha.Date <= fin
                               && c.Estado == "E"
+                              && almacenesActivos.Contains(c.IdAlmacen)
                         select new
                         {
                             c,
@@ -2738,10 +2747,13 @@ namespace GSCommerceAPI.Controllers
                 idAlmacenForzado = alm;
             }
 
+            var almacenesActivos = await ObtenerIdsAlmacenesActivosAsync();
+
             var q = from d in _context.ComprobanteDeVentaDetalles.AsNoTracking()
                     join c in _context.ComprobanteDeVentaCabeceras.AsNoTracking() on d.IdComprobante equals c.IdComprobante
                     join a in _context.Articulos.AsNoTracking() on d.IdArticulo equals a.IdArticulo
                     where c.Fecha >= start && c.Fecha < end && c.Estado == "E" && d.Precio > 15m
+                          && almacenesActivos.Contains(c.IdAlmacen)
                     select new { d, c, a };
 
             if (idAlmacenForzado.HasValue)
@@ -2836,10 +2848,13 @@ namespace GSCommerceAPI.Controllers
                 idAlmacenForzado = alm;
             }
 
+            var almacenesActivos = await ObtenerIdsAlmacenesActivosAsync();
+
             var q = from d in _context.ComprobanteDeVentaDetalles.AsNoTracking()
                     join c in _context.ComprobanteDeVentaCabeceras.AsNoTracking() on d.IdComprobante equals c.IdComprobante
                     join a in _context.Articulos.AsNoTracking() on d.IdArticulo equals a.IdArticulo
                     where c.Fecha >= start && c.Fecha < end && c.Estado == "E"
+                          && almacenesActivos.Contains(c.IdAlmacen)
                     select new { d, c, a };
 
             if (idAlmacenForzado.HasValue)
@@ -2989,10 +3004,13 @@ namespace GSCommerceAPI.Controllers
                 idAlmacenForzado = almCajero;
             }
 
+            var almacenesActivos = await ObtenerIdsAlmacenesActivosAsync();
+
             var baseQuery = from d in _context.ComprobanteDeVentaDetalles.AsNoTracking()
                             join c in _context.ComprobanteDeVentaCabeceras.AsNoTracking() on d.IdComprobante equals c.IdComprobante
                             join a in _context.Articulos.AsNoTracking() on d.IdArticulo equals a.IdArticulo
                             where c.Fecha >= start && c.Fecha < end && c.Estado == "E"
+                                  && almacenesActivos.Contains(c.IdAlmacen)
                             select new { d, c, a };
 
             if (idAlmacenForzado.HasValue)
@@ -4888,8 +4906,10 @@ namespace GSCommerceAPI.Controllers
 
         [HttpPost("meta-diaria-importar")]
         [Authorize]
+        [Consumes("multipart/form-data")]
         [RequestSizeLimit(5_000_000)]
-        public async Task<IActionResult> ImportarMetaDiariaExcel([FromForm] IFormFile? archivo, [FromQuery] DateOnly fecha)
+        // IFormFile sin [FromForm]: Swagger falla si se mezcla [FromForm] IFormFile + [FromQuery].
+        public async Task<IActionResult> ImportarMetaDiariaExcel(IFormFile? archivo, [FromQuery] DateOnly fecha)
         {
             var cargo = User.FindFirst("Cargo")?.Value;
             var idUsuarioClaim = User.FindFirst("IdUsuario")?.Value ?? User.FindFirst("UserId")?.Value ?? User.FindFirst("userId")?.Value ?? "0";

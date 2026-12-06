@@ -195,6 +195,7 @@ namespace GSCommerceAPI.Controllers
                         on cabecera.IdAlmacen equals almacen.IdAlmacen
                     where cabecera.Fecha >= fechaInicio
                           && cabecera.Fecha < finHistorico
+                          && almacen.Estado
                           && almacen.Nombre != null
                           && (almacen.Nombre == "CHICLAYO2" || almacen.Nombre == "PIURA2" || almacen.Nombre == "SULLANA2" || almacen.Nombre == "TRUJILLO2" || almacen.Nombre == "AGUAS VERDES2" || almacen.Nombre == "IQUITOS FATISHOP")
                           && (string.IsNullOrEmpty(nombreAlmacen) || almacen.Nombre == nombreAlmacen)
@@ -236,6 +237,7 @@ namespace GSCommerceAPI.Controllers
                         on cabecera.IdAlmacen equals almacen.IdAlmacen
                     where cabecera.Fecha >= inicioActual
                           && cabecera.Fecha < fechaFinExclusiva
+                          && almacen.Estado
                           && almacen.Nombre != null
                           && (almacen.Nombre == "CHICLAYO2" || almacen.Nombre == "PIURA2" || almacen.Nombre == "SULLANA2" || almacen.Nombre == "TRUJILLO2" || almacen.Nombre == "AGUAS VERDES2" || almacen.Nombre == "IQUITOS FATISHOP")
                           && (string.IsNullOrEmpty(nombreAlmacen) || almacen.Nombre == nombreAlmacen)
@@ -310,6 +312,7 @@ namespace GSCommerceAPI.Controllers
                     where cabecera.Fecha < fechaCorte
                           && aniosHash.Contains(cabecera.Fecha.Year)
                           && mesesHash.Contains(cabecera.Fecha.Month)
+                          && almacen.Estado
                           && almacen.Nombre != null
                           && almacen.Nombre != "PRINCIPAL"
                           && !(cabecera.Estado == "A" && cabecera.GeneroNc == null)
@@ -349,6 +352,7 @@ namespace GSCommerceAPI.Controllers
                     where cabecera.Fecha >= fechaCorte
                           && aniosHash.Contains(cabecera.Fecha.Year)
                           && mesesHash.Contains(cabecera.Fecha.Month)
+                          && almacen.Estado
                           && almacen.Nombre != null
                           && almacen.Nombre != "PRINCIPAL"
                           && !(cabecera.Estado == "A" && (cabecera.GeneroNc == null || cabecera.ExcluirDeEstadisticas))

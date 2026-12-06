@@ -387,7 +387,19 @@ public class CajaVentasDiariasService : ICajaVentasDiariasService
             .Where(v => v.Fecha >= fechaInicio && v.Fecha <= fechaFin);
 
         if (idAlmacen.HasValue)
+        {
             ventasQuery = ventasQuery.Where(v => v.IdAlmacen == idAlmacen.Value);
+        }
+        else
+        {
+            // Sin filtro de almacén: solo tiendas habilitadas (Estado=1)
+            var activos = await _context.Almacens
+                .AsNoTracking()
+                .Where(a => a.Estado)
+                .Select(a => a.IdAlmacen)
+                .ToListAsync(cancellationToken);
+            ventasQuery = ventasQuery.Where(v => activos.Contains(v.IdAlmacen));
+        }
 
         ventasQuery = AplicarJoinComprobante(ventasQuery, fechaInicio, fechaFin);
 
