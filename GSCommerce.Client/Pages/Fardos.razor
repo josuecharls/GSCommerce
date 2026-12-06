@@ -1,0 +1,573 @@
+@page "/fardos"
+@using Microsoft.AspNetCore.Authorization
+@using GSCommerce.Client.Models
+@using GSCommerce.Client.Services
+@using Microsoft.JSInterop
+@attribute [Authorize]
+@inject FardosService FardosService
+@inject AlmacenService AlmacenService
+@inject AuthService AuthService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<div class="fardos-page">
+    <h3 class="mb-3">
+        <i class="bi bi-box2-fill me-2"></i>Fardos
+    </h3>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="alert @(mensajeError ? "alert-danger" : "alert-success") alert-dismissible fade show py-2" role="alert">
+            @mensaje
+            <button type="button" class="btn-close" @onclick="() => mensaje = string.Empty"></button>
+        </div>
+    }
+
+    @* ===== FILTROS ===== *@
+    <div class="card mb-3 shadow-sm">
+        <div class="card-body py-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label class="form-label mb-1 fw-semibold">Almacén</label>
+                    <select class="form-select form-select-lg" @bind="idAlmacen" @bind:after="CargarLista">
+                        @foreach (var a in almacenes)
+                        {
+                            <option value="@a.IdAlmacen">@a.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-8 col-md-4">
+                    <label class="form-label mb-1 fw-semibold">Fecha</label>
+                    <InputDate class="form-control form-control-lg" @bind-Value="fecha" @bind-Value:after="CargarLista" />
+                </div>
+                <div class="col-4 col-md-3">
+                    <button class="btn btn-outline-primary btn-lg w-100" @onclick="CargarLista" disabled="@cargando">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (modoEdicion)
+    {
+        @* ===== REGISTRO / EDICIÓN ===== *@
+        <div class="card mb-3 shadow-sm border-primary">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold">@(idFardoEditando.HasValue ? $"Editar {nombreFardoEditando}" : "Nuevo fardo")</span>
+                <button class="btn btn-sm btn-light" @onclick="CancelarEdicion">Cerrar</button>
+            </div>
+            <div class="card-body">
+                <label class="form-label fw-semibold">Código (escaneo / digitar)</label>
+                <div class="input-group input-group-lg mb-2">
+                    <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                    <input @ref="scanInput"
+                           class="form-control form-control-lg scan-field"
+                           @bind="codigoScan"
+                           @bind:event="oninput"
+                           @onkeydown="OnScanKeyDown"
+                           placeholder="Escanear código..."
+                           autocomplete="off"
+                           disabled="@procesandoScan" />
+                    <button class="btn btn-success btn-lg px-3" @onclick="ProcesarScan" disabled="@procesandoScan">
+                        <i class="bi bi-plus-lg"></i>
+                    </button>
+                </div>
+                @if (!string.IsNullOrEmpty(mensajeScan))
+                {
+                    <div class="small @(scanOk ? "text-success" : "text-danger") mb-2">@mensajeScan</div>
+                }
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold">Detalle</span>
+                    <span class="badge bg-dark fs-6">Total: @totalUnidades</span>
+                </div>
+
+                @if (lineas.Count == 0)
+                {
+                    <p class="text-muted small mb-0">Escanee códigos para agregar artículos.</p>
+                }
+                else
+                {
+                    <div class="table-responsive fardos-table-wrap">
+                        <table class="table table-sm table-striped align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:70px">Código</th>
+                                    <th>Descripción</th>
+                                    <th style="width:80px" class="text-center">Cant.</th>
+                                    <th style="width:44px"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var linea in lineas)
+                                {
+                                    <tr>
+                                        <td class="font-monospace">@linea.IdArticulo</td>
+                                        <td class="small">@linea.Descripcion</td>
+                                        <td>
+                                            <input type="number"
+                                                   class="form-control form-control-sm text-center"
+                                                   min="1"
+                                                   value="@linea.Cantidad"
+                                                   @onchange="e => OnCantidadChange(linea, e)" />
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => QuitarLinea(linea)" title="Quitar">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                <div class="d-grid gap-2 mt-3">
+                    <button class="btn btn-primary btn-lg" @onclick="GuardarFardo" disabled="@(guardando || lineas.Count == 0)">
+                        @if (guardando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-save me-1"></i>
+                        }
+                        Guardar fardo
+                    </button>
+                    <button class="btn btn-outline-secondary btn-lg" @onclick="CancelarEdicion">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        @* ===== ACCIONES PRINCIPALES ===== *@
+        <div class="d-grid gap-2 mb-3">
+            <button class="btn btn-success btn-lg" @onclick="IniciarNuevo" disabled="@(idAlmacen <= 0)">
+                <i class="bi bi-plus-circle me-1"></i> Nuevo fardo
+            </button>
+            <div class="row g-2">
+                <div class="col-6">
+                    <button class="btn btn-warning btn-lg w-100" @onclick="ConfirmarFardos"
+                            disabled="@(cargando || !hayPendientes)">
+                        <i class="bi bi-lock-fill me-1"></i> Confirmar
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button class="btn btn-info btn-lg w-100 text-white" @onclick="GenerarGre"
+                            disabled="@(cargando || !hayConfirmados)">
+                        <i class="bi bi-file-earmark-text me-1"></i> GRE
+                    </button>
+                </div>
+            </div>
+            <button class="btn btn-outline-dark btn-lg" @onclick="GenerarPdf" disabled="@(cargando || fardos.Count == 0)">
+                <i class="bi bi-file-pdf me-1"></i> Generar PDF
+            </button>
+        </div>
+
+        @* ===== LISTADO ===== *@
+        @if (cargando)
+        {
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary"></div>
+            </div>
+        }
+        else if (fardos.Count == 0)
+        {
+            <div class="alert alert-light border text-center">No hay fardos para este almacén/día.</div>
+        }
+        else
+        {
+            @foreach (var f in fardos)
+            {
+                <div class="card mb-2 shadow-sm @(f.Estado == "C" ? "border-success" : "")">
+                    <div class="card-body py-2 px-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="fw-bold">@f.Nombre</div>
+                                <div class="small text-muted">
+                                    @f.FechaRegistro.ToString("dd/MM HH:mm")
+                                    · @f.TotalUnidades und.
+                                    · @(f.Detalles?.Count ?? 0) ítems
+                                </div>
+                            </div>
+                            <span class="badge @(f.Estado == "C" ? "bg-success" : "bg-secondary")">
+                                @(f.Estado == "C" ? "Confirmado" : "Registro")
+                            </span>
+                        </div>
+                        @if (f.Estado == "R")
+                        {
+                            <div class="mt-2 d-flex gap-2">
+                                <button class="btn btn-sm btn-primary flex-fill" @onclick="() => EditarFardo(f)">
+                                    <i class="bi bi-pencil"></i> Editar
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarFardo(f)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-secondary mt-2 w-100" @onclick="() => VerDetalle(f)">
+                                <i class="bi bi-eye"></i> Ver detalle
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    }
+
+    @* Modal detalle solo lectura *@
+    @if (fardoVista != null)
+    {
+        <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.4)">
+            <div class="modal-dialog modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">@fardoVista.Nombre</h5>
+                        <button type="button" class="btn-close" @onclick="() => fardoVista = null"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted">Total: @fardoVista.TotalUnidades und.</p>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr><th>Código</th><th>Descripción</th><th class="text-end">Cant.</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in fardoVista.Detalles)
+                                {
+                                    <tr>
+                                        <td class="font-monospace">@d.IdArticulo</td>
+                                        <td>@d.Descripcion</td>
+                                        <td class="text-end">@d.Cantidad</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" @onclick="() => fardoVista = null">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    .fardos-page {
+        max-width: 640px;
+        margin: 0 auto;
+        padding-bottom: 2rem;
+    }
+    .scan-field {
+        font-size: 1.25rem;
+        letter-spacing: 0.02em;
+    }
+    .fardos-table-wrap {
+        max-height: 45vh;
+        overflow-y: auto;
+        border: 1px solid #dee2e6;
+        border-radius: 0.375rem;
+    }
+    .fardos-page .btn-lg {
+        min-height: 48px;
+    }
+</style>
+
+@code {
+    private const int IdUsuarioSistemas = 4033;
+    private List<AlmacenDTO> almacenes = new();
+    private List<FardoDTO> fardos = new();
+    private int idAlmacen;
+    private DateTime fecha = DateTime.Today;
+
+    private bool cargando;
+    private bool guardando;
+    private bool procesandoScan;
+    private string mensaje = string.Empty;
+    private bool mensajeError;
+
+    private bool modoEdicion;
+    private int? idFardoEditando;
+    private string nombreFardoEditando = string.Empty;
+    private List<FardoDetalleDTO> lineas = new();
+    private string codigoScan = string.Empty;
+    private string mensajeScan = string.Empty;
+    private bool scanOk;
+    private ElementReference scanInput;
+    private FardoDTO? fardoVista;
+
+    private int totalUnidades => lineas.Sum(l => l.Cantidad);
+    private bool hayPendientes => fardos.Any(f => f.Estado == "R");
+    private bool hayConfirmados => fardos.Any(f => f.Estado == "C");
+
+    protected override async Task OnInitializedAsync()
+    {
+        var userId = await AuthService.GetUserId();
+        if (userId != IdUsuarioSistemas)
+        {
+            Navigation.NavigateTo("/", replace: true);
+            return;
+        }
+
+        almacenes = await AlmacenService.GetAlmacenes() ?? new();
+        var idUserAlmacen = await AuthService.GetUserAlmacenId();
+        if (idUserAlmacen.HasValue && idUserAlmacen.Value > 0)
+        {
+            idAlmacen = idUserAlmacen.Value;
+            if (!almacenes.Any(a => a.IdAlmacen == idAlmacen))
+            {
+                // Si el listado no trae el almacén del usuario, dejar el primero disponible
+                if (almacenes.Count > 0)
+                    idAlmacen = almacenes[0].IdAlmacen;
+            }
+        }
+        else if (almacenes.Count > 0)
+        {
+            idAlmacen = almacenes[0].IdAlmacen;
+        }
+
+        await CargarLista();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (modoEdicion)
+        {
+            try { await scanInput.FocusAsync(); } catch { /* ignore */ }
+        }
+    }
+
+    private async Task CargarLista()
+    {
+        if (idAlmacen <= 0) return;
+        cargando = true;
+        mensaje = string.Empty;
+        try
+        {
+            fardos = await FardosService.ListarAsync(idAlmacen, fecha);
+        }
+        catch (Exception ex)
+        {
+            MostrarError(ex.Message);
+            fardos = new();
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void IniciarNuevo()
+    {
+        modoEdicion = true;
+        idFardoEditando = null;
+        nombreFardoEditando = string.Empty;
+        lineas = new();
+        codigoScan = string.Empty;
+        mensajeScan = string.Empty;
+    }
+
+    private void EditarFardo(FardoDTO f)
+    {
+        modoEdicion = true;
+        idFardoEditando = f.IdFardo;
+        nombreFardoEditando = f.Nombre;
+        lineas = f.Detalles.Select(d => new FardoDetalleDTO
+        {
+            IdArticulo = d.IdArticulo,
+            Descripcion = d.Descripcion,
+            Cantidad = d.Cantidad
+        }).ToList();
+        codigoScan = string.Empty;
+        mensajeScan = string.Empty;
+    }
+
+    private void VerDetalle(FardoDTO f) => fardoVista = f;
+
+    private void CancelarEdicion()
+    {
+        modoEdicion = false;
+        idFardoEditando = null;
+        lineas = new();
+        codigoScan = string.Empty;
+        mensajeScan = string.Empty;
+    }
+
+    private async Task OnScanKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await ProcesarScan();
+    }
+
+    private async Task ProcesarScan()
+    {
+        var raw = codigoScan?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(raw) || procesandoScan)
+            return;
+
+        procesandoScan = true;
+        mensajeScan = string.Empty;
+        try
+        {
+            var (ok, idArticulo, descripcion, msg) = await FardosService.ResolverCodigoAsync(raw);
+            if (!ok || string.IsNullOrEmpty(idArticulo))
+            {
+                scanOk = false;
+                mensajeScan = msg;
+                codigoScan = string.Empty;
+                return;
+            }
+
+            var existente = lineas.FirstOrDefault(l => l.IdArticulo == idArticulo);
+            if (existente != null)
+            {
+                existente.Cantidad += 1;
+                scanOk = true;
+                mensajeScan = $"+1 → {idArticulo} (total {existente.Cantidad})";
+            }
+            else
+            {
+                lineas.Add(new FardoDetalleDTO
+                {
+                    IdArticulo = idArticulo,
+                    Descripcion = descripcion ?? idArticulo,
+                    Cantidad = 1
+                });
+                scanOk = true;
+                mensajeScan = $"Agregado {idArticulo}";
+            }
+
+            codigoScan = string.Empty;
+        }
+        finally
+        {
+            procesandoScan = false;
+            StateHasChanged();
+            try { await scanInput.FocusAsync(); } catch { /* ignore */ }
+        }
+    }
+
+    private void OnCantidadChange(FardoDetalleDTO linea, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var cant) && cant > 0)
+            linea.Cantidad = cant;
+    }
+
+    private void QuitarLinea(FardoDetalleDTO linea) => lineas.Remove(linea);
+
+    private async Task GuardarFardo()
+    {
+        if (lineas.Count == 0) return;
+        guardando = true;
+        mensaje = string.Empty;
+        try
+        {
+            if (idFardoEditando.HasValue)
+            {
+                var (ok, _, msg) = await FardosService.ActualizarAsync(idFardoEditando.Value, new FardoActualizarRequest
+                {
+                    Detalles = lineas
+                });
+                if (!ok) { MostrarError(msg); return; }
+                MostrarOk(msg);
+            }
+            else
+            {
+                var (ok, _, msg) = await FardosService.CrearAsync(new FardoGuardarRequest
+                {
+                    IdAlmacen = idAlmacen,
+                    Fecha = fecha.Date,
+                    Detalles = lineas
+                });
+                if (!ok) { MostrarError(msg); return; }
+                MostrarOk(msg);
+            }
+
+            CancelarEdicion();
+            await CargarLista();
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task EliminarFardo(FardoDTO f)
+    {
+        var confirmar = await JS.InvokeAsync<bool>("confirm", $"¿Eliminar {f.Nombre}?");
+        if (!confirmar) return;
+
+        var (ok, msg) = await FardosService.EliminarAsync(f.IdFardo);
+        if (!ok) MostrarError(msg);
+        else MostrarOk(msg);
+        await CargarLista();
+    }
+
+    private async Task ConfirmarFardos()
+    {
+        var confirmar = await JS.InvokeAsync<bool>("confirm",
+            "¿Confirmar todos los fardos pendientes de este día/almacén? Después no se podrán editar.");
+        if (!confirmar) return;
+
+        var (ok, msg) = await FardosService.ConfirmarAsync(idAlmacen, fecha);
+        if (!ok) MostrarError(msg);
+        else MostrarOk(msg);
+        await CargarLista();
+    }
+
+    private async Task GenerarGre()
+    {
+        var consolidado = await FardosService.ObtenerConsolidadoAsync(idAlmacen, fecha);
+        if (consolidado == null || consolidado.Items.Count == 0)
+        {
+            MostrarError("No hay fardos confirmados para generar la GRE.");
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("sessionStorage.setItem", "fardosGrePayload",
+                System.Text.Json.JsonSerializer.Serialize(consolidado));
+            await JS.InvokeVoidAsync("open",
+                Navigation.ToAbsoluteUri($"/guias-remision-sunat/nueva?desdeFardos=1").ToString(),
+                "_blank");
+            MostrarOk("GRE abierta en nueva ventana con detalle consolidado.");
+        }
+        catch (Exception ex)
+        {
+            MostrarError(ex.Message);
+        }
+    }
+
+    private async Task GenerarPdf()
+    {
+        var (ok, bytes, msg, fileName) = await FardosService.DescargarPdfAsync(idAlmacen, fecha);
+        if (!ok || bytes == null)
+        {
+            MostrarError(msg);
+            return;
+        }
+
+        var safeName = string.IsNullOrWhiteSpace(fileName) ? "fardos.pdf" : fileName;
+        var base64 = Convert.ToBase64String(bytes);
+        await JS.InvokeVoidAsync("downloadFileFromBytes", safeName, "application/pdf", base64);
+        MostrarOk("PDF descargado.");
+    }
+
+    private void MostrarOk(string msg)
+    {
+        mensaje = msg;
+        mensajeError = false;
+    }
+
+    private void MostrarError(string msg)
+    {
+        mensaje = msg;
+        mensajeError = true;
+    }
+}

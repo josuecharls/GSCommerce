@@ -26,6 +26,10 @@ public partial class SyscharlesContext : DbContext
 
     public virtual DbSet<StockAlmacenRepuesto> StockAlmacenRepuestos { get; set; }
 
+    public virtual DbSet<Fardo> Fardos { get; set; }
+
+    public virtual DbSet<FardoDetalle> FardoDetalles { get; set; }
+
     public virtual DbSet<AperturaCierreCaja> AperturaCierreCajas { get; set; }
 
     public virtual DbSet<Articulo> Articulos { get; set; }
@@ -3449,6 +3453,59 @@ public partial class SyscharlesContext : DbContext
                 .HasForeignKey(d => d.IdArticulo)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_StockAlmacenRepuesto_Articulo");
+        });
+
+        modelBuilder.Entity<Fardo>(entity =>
+        {
+            entity.HasKey(e => e.IdFardo);
+
+            entity.ToTable("Fardo", "Almacen");
+
+            entity.HasIndex(e => new { e.IdAlmacen, e.Fecha }, "IX_Fardo_Almacen_Fecha");
+
+            entity.Property(e => e.Nombre)
+                .HasMaxLength(50)
+                .IsUnicode(false);
+            entity.Property(e => e.Estado)
+                .HasMaxLength(1)
+                .IsUnicode(false)
+                .IsFixedLength()
+                .HasDefaultValue("R");
+            entity.Property(e => e.FechaRegistro)
+                .HasDefaultValueSql("(getdate())");
+
+            entity.HasOne(d => d.IdAlmacenNavigation).WithMany()
+                .HasForeignKey(d => d.IdAlmacen)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Fardo_Almacen");
+        });
+
+        modelBuilder.Entity<FardoDetalle>(entity =>
+        {
+            entity.HasKey(e => e.IdFardoDetalle);
+
+            entity.ToTable("FardoDetalle", "Almacen");
+
+            entity.HasIndex(e => new { e.IdFardo, e.IdArticulo }, "UX_FardoDetalle_Fardo_Articulo")
+                .IsUnique();
+
+            entity.Property(e => e.IdArticulo)
+                .HasMaxLength(6)
+                .IsUnicode(false)
+                .IsFixedLength();
+            entity.Property(e => e.Descripcion)
+                .HasMaxLength(200)
+                .IsUnicode(false);
+
+            entity.HasOne(d => d.IdFardoNavigation).WithMany(p => p.FardoDetalles)
+                .HasForeignKey(d => d.IdFardo)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_FardoDetalle_Fardo");
+
+            entity.HasOne(d => d.IdArticuloNavigation).WithMany()
+                .HasForeignKey(d => d.IdArticulo)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_FardoDetalle_Articulo");
         });
 
         OnModelCreatingPartial(modelBuilder);

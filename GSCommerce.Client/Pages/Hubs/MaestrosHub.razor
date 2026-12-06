@@ -43,6 +43,17 @@
         </div>
     }
 
+    @if (userId == IdUsuarioSistemas)
+    {
+        <div class="col">
+            <HubCard
+                Title="Fardos"
+                Description="Registrar fardos por escaneo"
+                IconClass="bi-box2-fill"
+                Url="/fardos" />
+        </div>
+    }
+
     @if (cargo == "ADMINISTRADOR" || cargo == "CAJERO")
     {
         <div class="col">
@@ -79,11 +90,14 @@
 </div>
 
 @code {
+    private const int IdUsuarioSistemas = 4033;
     private string? cargo;
+    private int? userId;
 
     protected override async Task OnInitializedAsync()
     {
         cargo = await AuthService.GetUserCargo();
+        userId = await AuthService.GetUserId();
     }
 }
 
