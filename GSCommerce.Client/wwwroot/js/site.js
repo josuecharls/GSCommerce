@@ -121,6 +121,26 @@ window.downloadFileFromBytes = (fileName, contentType, base64Data) => {
     }
 };
 
+window.openPdfFromBase64 = (fileName, base64Data) => {
+    try {
+        const byteCharacters = atob(base64Data);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
+        const blobUrl = URL.createObjectURL(blob);
+        const win = window.open(blobUrl, '_blank');
+        if (!win) {
+            window.downloadFileFromBytes(fileName || 'documento.pdf', 'application/pdf', base64Data);
+        } else {
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        }
+    } catch (error) {
+        console.error('No se pudo abrir el PDF', error);
+    }
+};
+
 // Versión de este site.js. Debe coincidir con el ?v= de index.html y con
 // EsperarSiteJs.VersionEsperada en Home.razor. Si el navegador sirve un
 // site.js viejo (index.html cacheado), C# lo detecta y recarga con cache-bust.

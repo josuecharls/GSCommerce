@@ -12,6 +12,7 @@
 @using System.Linq
 @inject TipoPagoVentaService TipoPagoVentaService
 @inject ArticuloService ArticuloService
+@inject NotaCreditoService NotaCreditoService
 
 <h3>Ventas Registradas</h3>
 @if (cargo == "ADMINISTRADOR" || cargo == "CAJERO")
@@ -776,7 +777,14 @@
             return;
         }
 
-        await JS.InvokeVoidAsync("open", $"/api/notascredito/pdf-por-numero/{partes[0]}/{numero}", "_blank");
+        var (ok, bytes, error) = await NotaCreditoService.ObtenerPdfPorNumeroAsync(partes[0], numero);
+        if (!ok || bytes == null)
+        {
+            await JS.InvokeVoidAsync("alert", $"No se pudo obtener el PDF de la N.C.: {error}");
+            return;
+        }
+
+        await JS.InvokeVoidAsync("openPdfFromBase64", $"NC_{partes[0]}-{numero:D8}.pdf", Convert.ToBase64String(bytes));
     }
 
     private async Task ReenviarSunat(VentaConsultaDTO v)

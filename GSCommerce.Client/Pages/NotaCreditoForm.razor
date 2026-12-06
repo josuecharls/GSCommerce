@@ -447,8 +447,15 @@ else
         if (string.IsNullOrWhiteSpace(result.Error))
         {
             await JS.InvokeVoidAsync("alert", $"✅ Nota de Crédito generada: {result.Serie}-{result.Numero:D8}");
-            var pdfUrl = $"/api/notascredito/pdf/{result.IdNc}";
-            await JS.InvokeVoidAsync("open", pdfUrl, "_blank");
+            var (ok, bytes, error) = await ncService.ObtenerPdfPorIdAsync(result.IdNc);
+            if (ok && bytes != null)
+            {
+                await JS.InvokeVoidAsync("openPdfFromBase64", $"NC_{result.Serie}-{result.Numero:D8}.pdf", Convert.ToBase64String(bytes));
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("alert", $"No se pudo abrir el PDF de la N.C.: {error}");
+            }
             nav.NavigateTo("/ventas");
         }
         else

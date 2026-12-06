@@ -131,7 +131,14 @@
         mostrarMenu = false;
         if (notaSeleccionada == null)
             return;
-        var url = $"/api/notascredito/pdf/{notaSeleccionada.IdNc}";
-        await JS.InvokeVoidAsync("open", url, "_blank");
+
+        var (ok, bytes, error) = await ncService.ObtenerPdfPorIdAsync(notaSeleccionada.IdNc);
+        if (!ok || bytes == null)
+        {
+            await JS.InvokeVoidAsync("alert", $"No se pudo obtener el PDF de la N.C.: {error}");
+            return;
+        }
+
+        await JS.InvokeVoidAsync("openPdfFromBase64", $"NC_{notaSeleccionada.Serie}-{notaSeleccionada.Numero:D8}.pdf", Convert.ToBase64String(bytes));
     }
 }

@@ -66,5 +66,35 @@ namespace GSCommerce.Client.Services
                 return null;
             }
         }
+
+        public async Task<(bool Ok, byte[]? Bytes, string Error)> ObtenerPdfPorIdAsync(int idNc)
+        {
+            return await DescargarPdfInternoAsync($"notascredito/pdf/{idNc}");
+        }
+
+        public async Task<(bool Ok, byte[]? Bytes, string Error)> ObtenerPdfPorNumeroAsync(string serie, int numero)
+        {
+            return await DescargarPdfInternoAsync($"notascredito/pdf-por-numero/{Uri.EscapeDataString(serie)}/{numero}");
+        }
+
+        private async Task<(bool Ok, byte[]? Bytes, string Error)> DescargarPdfInternoAsync(string url)
+        {
+            try
+            {
+                var response = await _http.GetAsync(url);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var msg = await response.Content.ReadAsStringAsync();
+                    return (false, null, string.IsNullOrWhiteSpace(msg) ? $"Error HTTP {(int)response.StatusCode}" : msg);
+                }
+
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                return (true, bytes, string.Empty);
+            }
+            catch (Exception ex)
+            {
+                return (false, null, ex.Message);
+            }
+        }
     }
 }
