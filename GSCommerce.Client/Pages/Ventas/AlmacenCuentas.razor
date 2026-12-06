@@ -5,63 +5,137 @@
 @attribute [Authorize]
 @inject AlmacenCuentaService CuentaService
 @inject AlmacenService AlmacenService
+@inject AuthService AuthService
 @inject NavigationManager Navigation
-@inject IJSRuntime JS
 
-<h3>🏦 Cuentas del Almacén @almacen?.Nombre</h3>
+<h3><i class="bi bi-bank me-1"></i> Cuentas del Almacén @(almacen?.Nombre ?? $"#{id}")</h3>
+
+@if (!string.IsNullOrEmpty(mensaje))
+{
+    <div class="alert @mensajeClase alert-dismissible fade show" role="alert">
+        @mensaje
+        <button type="button" class="btn-close" @onclick="() => mensaje = null"></button>
+    </div>
+}
 
 @if (isLoading)
 {
-    <p>Cargando...</p>
+    <p class="text-muted">Cargando...</p>
+}
+else if (almacen == null || almacen.IdAlmacen == 0)
+{
+    <div class="alert alert-warning">No se encontró el almacén solicitado.</div>
+    <button class="btn btn-secondary" @onclick="Cancelar">Volver</button>
 }
 else
 {
-    <table class="table table-bordered">
+    <table class="table table-bordered align-middle">
         <thead>
             <tr>
-                <th>Banco</th>
-                <th>N° Cuenta</th>
-                <th>CCI</th>
-                <th></th>
+                <th style="width:30%">Banco</th>
+                <th style="width:30%">N° Cuenta</th>
+                <th style="width:30%">CCI</th>
+                <th style="width:10%"></th>
             </tr>
         </thead>
         <tbody>
-            @foreach (var c in cuentas)
+            @if (!cuentas.Any())
             {
                 <tr>
-                    <td><input class="form-control" @bind="c.Banco" /></td>
-                    <td><input class="form-control" @bind="c.Cuenta" /></td>
-                    <td><input class="form-control" @bind="c.Cci" /></td>
-                    <td>
-                        <button class="btn btn-danger btn-sm" @onclick="() => QuitarCuenta(c)">❌</button>
+                    <td colspan="4" class="text-center text-muted py-3">
+                        Sin cuentas. Agregue una o guarde para dejar el almacén sin cuentas.
                     </td>
                 </tr>
             }
+            else
+            {
+                @foreach (var c in cuentas)
+                {
+                    <tr>
+                        <td>
+                            <input class="form-control" @bind="c.Banco" maxlength="30" />
+                        </td>
+                        <td>
+                            <input class="form-control" @bind="c.Cuenta" maxlength="20" />
+                        </td>
+                        <td>
+                            <input class="form-control" @bind="c.Cci" maxlength="30" />
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => QuitarCuenta(c)" title="Quitar">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            }
         </tbody>
     </table>
-    <button class="btn btn-outline-primary mb-3" @onclick="AgregarCuenta">+ Agregar Cuenta</button>
+
+    <button class="btn btn-outline-primary mb-3" @onclick="AgregarCuenta" disabled="@isSaving">
+        + Agregar Cuenta
+    </button>
 
     <div class="text-center">
-        <button class="btn btn-success me-2" @onclick="Guardar"><i class="bi bi-floppy2"></i>  Guardar</button>
-        <button class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+        <button class="btn btn-success me-2" @onclick="Guardar" disabled="@isSaving">
+            @if (isSaving)
+            {
+                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+            }
+            else
+            {
+                <i class="bi bi-floppy2"></i>
+            }
+            Guardar
+        </button>
+        <button class="btn btn-secondary" @onclick="Cancelar" disabled="@isSaving">Cancelar</button>
     </div>
 }
 
 @code {
+    private const int IdUsuarioSistemas = 4033;
+
     [Parameter] public int id { get; set; }
     private AlmacenDTO? almacen;
     private List<AlmacenCuentaDTO> cuentas = new();
     private bool isLoading = true;
+    private bool isSaving;
+    private string? mensaje;
+    private string mensajeClase = "alert-info";
 
     protected override async Task OnInitializedAsync()
     {
-        almacen = await AlmacenService.GetAlmacenById(id);
-        cuentas = await CuentaService.GetCuentas(id) ?? new();
-        if (!cuentas.Any())
+        var userId = await AuthService.GetUserId();
+        if (userId != IdUsuarioSistemas)
         {
-            cuentas.Add(new AlmacenCuentaDTO { IdAlmacen = id });
+            Navigation.NavigateTo("/", replace: true);
+            return;
         }
-        isLoading = false;
+
+        isLoading = true;
+        try
+        {
+            almacen = await AlmacenService.GetAlmacenById(id);
+            if (almacen == null || almacen.IdAlmacen == 0)
+            {
+                mensaje = "No se encontró el almacén solicitado.";
+                mensajeClase = "alert-warning";
+                return;
+            }
+
+            cuentas = await CuentaService.GetCuentas(id) ?? new();
+            if (!cuentas.Any())
+                cuentas.Add(new AlmacenCuentaDTO { IdAlmacen = id });
+        }
+        catch (Exception ex)
+        {
+            mensaje = $"Error al cargar cuentas: {ex.Message}";
+            mensajeClase = "alert-danger";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
     private void AgregarCuenta()
@@ -76,16 +150,83 @@ else
 
     private async Task Guardar()
     {
-        var ok = await CuentaService.SaveCuentas(id, cuentas);
-        if (ok)
+        if (isSaving)
+            return;
+
+        var aGuardar = new List<AlmacenCuentaDTO>();
+        foreach (var c in cuentas)
         {
-            await JS.InvokeVoidAsync("alert", "✅ Datos guardados correctamente.");
-            Navigation.NavigateTo("/almacen");
+            var banco = (c.Banco ?? string.Empty).Trim();
+            var nro = (c.Cuenta ?? string.Empty).Trim();
+            var cci = (c.Cci ?? string.Empty).Trim();
+
+            if (string.IsNullOrWhiteSpace(banco) && string.IsNullOrWhiteSpace(nro) && string.IsNullOrWhiteSpace(cci))
+                continue;
+
+            if (string.IsNullOrWhiteSpace(banco) || string.IsNullOrWhiteSpace(nro))
+            {
+                MostrarMensaje("Cada cuenta debe tener Banco y N° Cuenta (o déjela completamente vacía).", "alert-warning");
+                return;
+            }
+
+            if (banco.Length > 30)
+            {
+                MostrarMensaje("El banco no puede superar 30 caracteres.", "alert-warning");
+                return;
+            }
+            if (nro.Length > 20)
+            {
+                MostrarMensaje("El N° Cuenta no puede superar 20 caracteres.", "alert-warning");
+                return;
+            }
+            if (cci.Length > 30)
+            {
+                MostrarMensaje("El CCI no puede superar 30 caracteres.", "alert-warning");
+                return;
+            }
+
+            aGuardar.Add(new AlmacenCuentaDTO
+            {
+                IdAlmacen = id,
+                Banco = banco,
+                Cuenta = nro,
+                Cci = cci
+            });
         }
-        else
+
+        isSaving = true;
+        mensaje = null;
+        try
         {
-            await JS.InvokeVoidAsync("alert", "❌ Error al guardar datos.");
+            var (ok, detalle) = await CuentaService.SaveCuentas(id, aGuardar);
+            if (ok)
+            {
+                MostrarMensaje(
+                    aGuardar.Count == 0
+                        ? "Cuentas eliminadas. El almacén quedó sin cuentas bancarias."
+                        : "Cuentas guardadas correctamente.",
+                    "alert-success");
+                await Task.Delay(600);
+                Navigation.NavigateTo("/almacen");
+                return;
+            }
+
+            MostrarMensaje(string.IsNullOrWhiteSpace(detalle) ? "Error al guardar las cuentas." : detalle, "alert-danger");
         }
+        catch (Exception ex)
+        {
+            MostrarMensaje($"Error al guardar: {ex.Message}", "alert-danger");
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void MostrarMensaje(string texto, string clase)
+    {
+        mensaje = texto;
+        mensajeClase = clase;
     }
 
     private void Cancelar()

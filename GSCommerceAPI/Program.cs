@@ -47,6 +47,7 @@ builder.Services.Configure<TipoCambioDiarioOptions>(builder.Configuration.GetSec
 Console.WriteLine(
     "Cadena de conexi�n: " + builder.Configuration.GetConnectionString("DefaultConnection"));
 
+builder.Services.AddScoped<EmisorSunatService>();
 builder.Services.AddScoped<IFacturacionElectronicaService, FacturacionElectronicaService>();
 builder.Services.AddScoped<IGuiaRemisionElectronicaService, GuiaRemisionElectronicaService>();
 builder.Services.AddScoped<ReporteAvanceHoraProvider>();
@@ -144,6 +145,13 @@ builder.Services.AddSwaggerGen(c =>
         Title = "GSCommerce API",
         Version = "v1",
         Description = "API para el sistema GSCommerce"
+    });
+
+    // Soporte de uploads en Swagger (IFormFile)
+    c.MapType<IFormFile>(() => new Microsoft.OpenApi.Models.OpenApiSchema
+    {
+        Type = "string",
+        Format = "binary"
     });
 
     // Configurar JWT Bearer en Swagger

@@ -19,6 +19,7 @@ public class GuiaRemisionElectronicaService : IGuiaRemisionElectronicaService
 {
     private readonly IWebHostEnvironment _env;
     private readonly SyscharlesContext _context;
+    private readonly EmisorSunatService _emisorSunat;
 
     // ============================================
     // CONFIGURACIÓN DE AMBIENTE SUNAT - NUEVA API REST GRE
@@ -53,10 +54,11 @@ public class GuiaRemisionElectronicaService : IGuiaRemisionElectronicaService
     private static readonly HttpClient _httpClient = new HttpClient();
     // ============================================
 
-    public GuiaRemisionElectronicaService(IWebHostEnvironment env, SyscharlesContext context)
+    public GuiaRemisionElectronicaService(IWebHostEnvironment env, SyscharlesContext context, EmisorSunatService emisorSunat)
     {
         _env = env;
         _context = context;
+        _emisorSunat = emisorSunat;
     }
 
     /// <summary>
@@ -105,25 +107,12 @@ public class GuiaRemisionElectronicaService : IGuiaRemisionElectronicaService
     /// <summary>
     /// Obtiene el Client ID y Secret según el ambiente configurado y el RUC
     /// </summary>
-    private (string clientId, string clientSecret) ObtenerClientCredentials(string ruc)
+    private async Task<(string clientId, string clientSecret)> ObtenerClientCredentialsAsync(string ruc)
     {
         if (ES_AMBIENTE_BETA)
-        {
             return (CLIENT_ID_BETA, CLIENT_SECRET_BETA);
-        }
-        else
-        {
-            // Credenciales de producción hardcodeadas por RUC
-            return ruc switch
-            {
-                "20611555203" => ("b4990969-7ea3-4b1b-bea7-8cafb613f4f7", "LIEL4xzTgh9QiO681XVyXw=="),
-                "20611746751" => ("3ecdb4dc-6821-4f0a-97ef-8f00446db769", "W83w/cbxzzn437lEUCGJ5g=="),
-                "20606834048" => ("9d0dc07e-9ca8-4f5f-b36c-70ff72f55adf", "Z1mz70La/DM55lEomU/KWw=="),
-                "20611645199" => ("621cc98d-a2be-416c-85ea-66a32c5e22e4", "+3dlYyf3yQskr4+njEYteQ=="),
-                "20615833879" => ("2962e016-d234-4c5c-a981-ea9dc1558207", "9K6sGUlYiqd8PI6uVorCkg=="), 
-                _ => ("", "") // RUC no configurado
-            };
-        }
+
+        return await _emisorSunat.ObtenerGreCredentialsAsync(ruc);
     }
 
     public async Task<(bool exito, string mensaje, int idGuiaRemision)> CrearGuiaRemisionAsync(GuiaRemisionCabeceraDTO dto)
@@ -623,11 +612,18 @@ public class GuiaRemisionElectronicaService : IGuiaRemisionElectronicaService
             if (string.IsNullOrWhiteSpace(almacen.Ruc))
                 return (false, $"El almacén '{almacen.Nombre}' no tiene RUC configurado. Configure el RUC para poder emitir guías electrónicas.", "");
 
-            // Obtener certificado (usando el patrón de FacturacionElectronicaService)
-            string nombreCertificado = GetCertificadoArchivo(almacen.Ruc!);
-            var rutaCertificado = Path.Combine(_env.ContentRootPath, "Certificados", nombreCertificado);
-            var passwordCertificado = GetCertificadoPassword(almacen.Ruc!);
+            string nombreCertificado;
+            string passwordCertificado;
+            try
+            {
+                (nombreCertificado, passwordCertificado) = await _emisorSunat.ObtenerCertificadoOFailAsync(almacen.Ruc!);
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Certificado digital no configurado para el almacén '{almacen.Nombre}' (RUC: {almacen.Ruc}): {ex.Message}", "");
+            }
 
+            var rutaCertificado = Path.Combine(_env.ContentRootPath, "Certificados", nombreCertificado);
             if (!File.Exists(rutaCertificado))
                 return (false, $"Certificado digital no encontrado para el almacén '{almacen.Nombre}' (RUC: {almacen.Ruc}). Debe subir el archivo '{nombreCertificado}' a la carpeta Certificados.", "");
 
@@ -790,7 +786,7 @@ public class GuiaRemisionElectronicaService : IGuiaRemisionElectronicaService
     {
         try
         {
-            var (clientId, clientSecret) = ObtenerClientCredentials(ruc);
+            var (clientId, clientSecret) = await ObtenerClientCredentialsAsync(ruc);
             if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
                 return (false, "", $"No hay credenciales API configuradas para el RUC {ruc}");
 
@@ -1493,39 +1489,6 @@ public class GuiaRemisionElectronicaService : IGuiaRemisionElectronicaService
         return string.Empty;
     }
 
-    /// <summary>
-    /// Obtiene el nombre del archivo de certificado según el RUC del emisor
-    /// </summary>
-    private string GetCertificadoArchivo(string rucEmisor)
-    {
-        return rucEmisor switch
-        {
-            "20611555203" => "certificadoCEMAVI.p12",
-            "20613191624" => "certificadoFATISHOP.p12",
-            "20611746751" => "certificadoLYMARIN.p12",
-            "20606834048" => "certificadoROMAGE.p12",
-            "20611645199" => "certificadoOREMA.p12",
-            "20615833879" => "certificadoBKD.p12",
-            _ => throw new Exception("RUC no registrado para emisión electrónica")
-        };
-    }
-
-    /// <summary>
-    /// Obtiene la contraseña del certificado según el RUC del emisor
-    /// </summary>
-    private string GetCertificadoPassword(string rucEmisor)
-    {
-        return rucEmisor switch
-        {
-            "20611555203" => "agglythes123",
-            "20613191624" => "Fe101010",
-            "20611746751" => "Marin123",
-            "20606834048" => "Grupog2021",
-            "20611645199" => "e9gooyd84pfzqo0y",
-            "20615833879" => "e9gooyd84",
-            _ => throw new Exception("RUC no registrado para contraseña de certificado")
-        };
-    }
 }
 
 // ============================================

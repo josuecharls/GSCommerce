@@ -4,10 +4,12 @@
 @using GSCommerce.Client.Models
 @using GSCommerce.Client.Services
 @inject AlmacenService AlmacenService
+@inject AuthService AuthService
 @inject NavigationManager Navigation
 
 @using Microsoft.AspNetCore.Components.Forms
 @using System.Linq
+@using Microsoft.AspNetCore.Components.Web
 
 <h3><i class="bi bi-box-seam-fill"></i>  Gestión de Almacenes</h3>
 
@@ -19,15 +21,44 @@
     </div>
 }
 
-<div class="d-flex justify-content-end align-items-center mb-3">
-    <div class="input-group w-50">
-        <input type="text" @bind="searchTerm" placeholder="Buscar por nombre..." class="form-control" />
-        <button @onclick="SearchAlmacen" class="btn btn-primary"><i class="bi bi-search"></i> Buscar</button>
+@if (!esSistemas)
+{
+    <p class="text-muted small mb-3">
+        Desde aquí puedes habilitar o deshabilitar tiendas para que dejen de aparecer en reportes y combos operativos.
+        El historial de ventas se conserva.
+    </p>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div class="d-flex gap-2">
+        @if (esSistemas)
+        {
+            <button class="btn btn-success" @onclick="NuevoAlmacen">
+                <i class="bi bi-plus-lg"></i> Nuevo Almacén
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="EjecutarSeed" disabled="@isSeeding" title="Alinea Certificado/Password y GRE con los .p12 reales del VPS">
+                @if (isSeeding)
+                {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                }
+                Alinear credenciales SUNAT
+            </button>
+        }
+    </div>
+    <div class="input-group" style="max-width: 420px;">
+        <input type="text"
+               @bind="searchTerm"
+               @bind:event="oninput"
+               @onkeydown="OnSearchKeyDown"
+               placeholder="Buscar por nombre..."
+               class="form-control" />
+        <button @onclick="SearchAlmacen" class="btn btn-primary" disabled="@isLoading">
+            <i class="bi bi-search"></i> Buscar
+        </button>
     </div>
 </div>
 
 <table class="table table-striped table-responsive">
-
     <thead>
         <tr>
             <th @onclick='() => SortBy("Nombre")' style="cursor:pointer;">
@@ -49,7 +80,15 @@
         </tr>
     </thead>
     <tbody>
-        @if (almacenList.Any())
+        @if (isLoading)
+        {
+            <tr><td colspan="6" class="text-center text-muted py-4">Cargando almacenes...</td></tr>
+        }
+        else if (!almacenList.Any())
+        {
+            <tr><td colspan="6" class="text-center text-muted py-4">No se encontraron almacenes.</td></tr>
+        }
+        else
         {
             @foreach (var a in almacenList)
             {
@@ -69,12 +108,15 @@
                         }
                     </td>
                     <td class="text-center text-nowrap">
-                        <button @onclick="() => EditAlmacen(a.IdAlmacen)" class="btn btn-warning btn-sm me-1">
-                            <i class="bi bi-pencil-square"></i> Editar
-                        </button>
-                        <button @onclick="() => AbrirCuentas(a.IdAlmacen)" class="btn btn-info btn-sm me-1">
-                            <i class="bi bi-bank"></i> Cuentas
-                        </button>
+                        @if (esSistemas)
+                        {
+                            <button @onclick="() => EditAlmacen(a.IdAlmacen)" class="btn btn-warning btn-sm me-1">
+                                <i class="bi bi-pencil-square"></i> Editar
+                            </button>
+                            <button @onclick="() => AbrirCuentas(a.IdAlmacen)" class="btn btn-info btn-sm me-1">
+                                <i class="bi bi-bank"></i> Cuentas
+                            </button>
+                        }
                         @if (a.Estado)
                         {
                             <button @onclick="() => ConfirmToggleEstado(a.IdAlmacen, a.Nombre, false)" class="btn btn-outline-danger btn-sm">
@@ -91,31 +133,28 @@
                 </tr>
             }
         }
-        else
-        {
-            <tr><td colspan="6" class="text-center">Cargando... Espere...</td></tr>
-        }
     </tbody>
 </table>
-<!-- Controles de paginación -->
-<div class="d-flex justify-content-between">
-    <button class="btn btn-secondary" @onclick="PrevPage" disabled="@(!CanPrev)">
+
+<div class="d-flex justify-content-between align-items-center">
+    <button class="btn btn-secondary" @onclick="PrevPage" disabled="@(!CanPrev || isLoading)">
         <i class="bi bi-arrow-left"></i> Anterior
     </button>
-    <span>Página @currentPage de @totalPages</span>
-    <button class="btn btn-secondary" @onclick="NextPage" disabled="@(!CanNext)">
+    <span>Página @PaginaMostrada de @TotalPagesMostradas</span>
+    <button class="btn btn-secondary" @onclick="NextPage" disabled="@(!CanNext || isLoading)">
         Siguiente <i class="bi bi-arrow-right"></i>
     </button>
 </div>
 
 @if (showEstadoModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" role="dialog">
-        <div class="modal-dialog">
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">@(nuevoEstado ? "Habilitar almacén" : "Deshabilitar almacén")</h5>
-                    <button type="button" class="btn-close" @onclick="CloseEstadoModal"></button>
+                    <button type="button" class="btn-close" @onclick="CloseEstadoModal" disabled="@isToggling"></button>
                 </div>
                 <div class="modal-body">
                     @if (nuevoEstado)
@@ -131,9 +170,13 @@
                 </div>
                 <div class="modal-footer">
                     <button class="btn @(nuevoEstado ? "btn-success" : "btn-danger")" @onclick="ToggleEstadoConfirmed" disabled="@isToggling">
+                        @if (isToggling)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                        }
                         @(nuevoEstado ? "Habilitar" : "Deshabilitar")
                     </button>
-                    <button class="btn btn-secondary" @onclick="CloseEstadoModal">Cancelar</button>
+                    <button class="btn btn-secondary" @onclick="CloseEstadoModal" disabled="@isToggling">Cancelar</button>
                 </div>
             </div>
         </div>
@@ -141,39 +184,76 @@
 }
 
 @code {
+    private const int IdUsuarioSistemas = 4033;
     private List<AlmacenDTO> almacenList = new();
     private int currentPage = 1;
     private int pageSize = 10;
     private int totalPages;
     private string searchTerm = "";
-    private bool isToggling = false;
-    private bool showEstadoModal = false;
+    private bool isLoading;
+    private bool isSeeding;
+    private bool isToggling;
+    private bool showEstadoModal;
     private int toggleAlmacenId;
     private string toggleAlmacenName = "";
     private bool nuevoEstado;
     private string? mensaje;
     private string mensajeClase = "alert-info";
+    private bool esSistemas;
 
     private string currentSortColumn = "Nombre";
     private bool sortAscending = true;
 
+    private int PaginaMostrada => totalPages <= 0 ? 0 : currentPage;
+    private int TotalPagesMostradas => totalPages <= 0 ? 0 : totalPages;
+
     protected override async Task OnInitializedAsync()
     {
+        var userId = await AuthService.GetUserId();
+        var cargo = await AuthService.GetUserCargo();
+        esSistemas = userId == IdUsuarioSistemas;
+
+        if (cargo != "ADMINISTRADOR" && !esSistemas)
+        {
+            Navigation.NavigateTo("/", replace: true);
+            return;
+        }
+
         await LoadAlmacen();
     }
 
     private async Task LoadAlmacen()
     {
+        isLoading = true;
         try
         {
             var response = await AlmacenService.GetAlmacenList(currentPage, pageSize, searchTerm);
-            almacenList = SortList(response.Data);
+            almacenList = SortList(response.Data ?? new List<AlmacenDTO>());
             totalPages = response.TotalPages;
+            if (totalPages > 0 && currentPage > totalPages)
+            {
+                currentPage = totalPages;
+                response = await AlmacenService.GetAlmacenList(currentPage, pageSize, searchTerm);
+                almacenList = SortList(response.Data ?? new List<AlmacenDTO>());
+                totalPages = response.TotalPages;
+            }
         }
         catch (Exception ex)
         {
+            almacenList = new();
+            totalPages = 0;
             MostrarMensaje($"Error al cargar almacenes: {ex.Message}", "alert-danger");
         }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task OnSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SearchAlmacen();
     }
 
     private async Task SearchAlmacen()
@@ -200,6 +280,30 @@
         }
     }
 
+    private void NuevoAlmacen()
+    {
+        Navigation.NavigateTo("/almacen-form");
+    }
+
+    private async Task EjecutarSeed()
+    {
+        if (isSeeding) return;
+        isSeeding = true;
+        try
+        {
+            var (ok, detalle) = await AlmacenService.SeedSunatCredsAsync();
+            MostrarMensaje(
+                ok ? (detalle ?? "Credenciales SUNAT alineadas. Ya puede emitir con datos de BD.") : (detalle ?? "Error en seed."),
+                ok ? "alert-success" : "alert-danger");
+            if (ok)
+                await LoadAlmacen();
+        }
+        finally
+        {
+            isSeeding = false;
+        }
+    }
+
     private void EditAlmacen(int id)
     {
         Navigation.NavigateTo($"/almacen/edit/{id}");
@@ -220,6 +324,9 @@
 
     private void CloseEstadoModal()
     {
+        if (isToggling)
+            return;
+
         showEstadoModal = false;
         toggleAlmacenId = 0;
         toggleAlmacenName = "";
@@ -254,7 +361,9 @@
         finally
         {
             isToggling = false;
-            CloseEstadoModal();
+            showEstadoModal = false;
+            toggleAlmacenId = 0;
+            toggleAlmacenName = "";
         }
     }
 
@@ -266,6 +375,9 @@
 
     private void SortBy(string column)
     {
+        if (isLoading || !almacenList.Any())
+            return;
+
         if (currentSortColumn == column)
         {
             sortAscending = !sortAscending;
@@ -309,6 +421,6 @@
         return sortAscending ? "bi-arrow-up" : "bi-arrow-down";
     }
 
-    private bool CanPrev => currentPage > 1;
-    private bool CanNext => currentPage < totalPages;
+    private bool CanPrev => currentPage > 1 && totalPages > 0;
+    private bool CanNext => totalPages > 0 && currentPage < totalPages;
 }

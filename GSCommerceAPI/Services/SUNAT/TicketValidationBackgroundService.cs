@@ -25,7 +25,16 @@ namespace GSCommerceAPI.Services.SUNAT
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                await ValidatePendingTicketsAsync(stoppingToken);
+                try
+                {
+                    await ValidatePendingTicketsAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // No tumbar toda la API si falla SQL/SUNAT (sobre todo en local).
+                    _logger.LogError(ex, "Error en validación de tickets SUNAT; se reintentará en {Minutes} min", IntervalMinutes);
+                }
+
                 await Task.Delay(TimeSpan.FromMinutes(IntervalMinutes), stoppingToken);
             }
         }

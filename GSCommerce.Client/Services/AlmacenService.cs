@@ -2,7 +2,10 @@
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Net.Http.Headers;
+using System.Text.Json;
 using GSCommerce.Client.Models;
+using Microsoft.AspNetCore.Components.Forms;
 
 namespace GSCommerce.Client.Services
 {
@@ -20,66 +23,35 @@ namespace GSCommerce.Client.Services
             try
             {
                 var response = await _httpClient.GetAsync($"almacen?soloActivos={(soloActivos ? "true" : "false")}");
-                var jsonResponse = await response.Content.ReadAsStringAsync(); 
-               // Console.WriteLine($" JSON recibido en GetAlmacenes(): {jsonResponse}");
-
                 if (!response.IsSuccessStatusCode)
-                {
-                    Console.WriteLine($"Error en la API: Código {response.StatusCode}");
                     return new List<AlmacenDTO>();
-                }
 
-                var result = await response.Content.ReadFromJsonAsync<List<AlmacenDTO>>();
-                return result ?? new List<AlmacenDTO>();
+                return await response.Content.ReadFromJsonAsync<List<AlmacenDTO>>() ?? new List<AlmacenDTO>();
             }
-            catch (Exception ex)
+            catch
             {
-                Console.WriteLine($"Excepción en GetAlmacenes(): {ex.Message}");
                 return new List<AlmacenDTO>();
             }
         }
 
-        // Obtener lista de almacenes con paginación y búsqueda
         public async Task<AlmacenResponse> GetAlmacenList(int page, int pageSize, string search = "")
         {
             try
             {
-                var response = await _httpClient.GetAsync($"almacen/list?page={page}&pageSize={pageSize}&search={search}");
-                var jsonResponse = await response.Content.ReadAsStringAsync(); //Imprime la respuesta
-                Console.WriteLine($" JSON recibido en GetAlmacenList(): {jsonResponse}");
-
+                var response = await _httpClient.GetAsync($"almacen/list?page={page}&pageSize={pageSize}&search={Uri.EscapeDataString(search)}");
                 if (!response.IsSuccessStatusCode)
                 {
-                    Console.WriteLine($"❌ Error en la API: Código {response.StatusCode}");
-                    return new AlmacenResponse
-                    {
-                        TotalItems = 0,
-                        TotalPages = 0,
-                        Data = new List<AlmacenDTO>()
-                    };
+                    return new AlmacenResponse();
                 }
 
-                var result = await response.Content.ReadFromJsonAsync<AlmacenResponse>();
-                return result ?? new AlmacenResponse
-                {
-                    TotalItems = 0,
-                    TotalPages = 0,
-                    Data = new List<AlmacenDTO>()
-                };
+                return await response.Content.ReadFromJsonAsync<AlmacenResponse>() ?? new AlmacenResponse();
             }
-            catch (Exception ex)
+            catch
             {
-                Console.WriteLine($"❌ Excepción en GetAlmacenList(): {ex.Message}");
-                return new AlmacenResponse
-                {
-                    TotalItems = 0,
-                    TotalPages = 0,
-                    Data = new List<AlmacenDTO>()
-                };
+                return new AlmacenResponse();
             }
         }
 
-        // Obtener un almacén por ID
         public async Task<AlmacenDTO?> GetAlmacenById(int id)
         {
             try
@@ -92,38 +64,154 @@ namespace GSCommerce.Client.Services
             }
         }
 
- 
-        public async Task<bool> CreateAlmacen(AlmacenDTO almacen)
+        public async Task<AlmacenEmisorDTO?> GetEmisorPorRuc(string ruc)
         {
             try
             {
-                var response = await _httpClient.PostAsJsonAsync("almacen", almacen);
-                return response.IsSuccessStatusCode;
+                var response = await _httpClient.GetAsync($"almacen/emisor/{ruc}");
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    return null;
+                if (!response.IsSuccessStatusCode)
+                    return null;
+                return await response.Content.ReadFromJsonAsync<AlmacenEmisorDTO>();
             }
-            catch (Exception ex)
+            catch
             {
-                Console.WriteLine($"Error al crear almacén: {ex.Message}");
-                return false;
+                return null;
             }
         }
 
-        // Actualizar un almacén existente
-        public async Task<bool> UpdateAlmacen(int id, AlmacenDTO almacen)
+        public async Task<(bool Ok, string? Mensaje, AlmacenDTO? Data)> CreateAlmacenAsync(
+            AlmacenDTO dto,
+            IBrowserFile? archivoCertificado)
+        {
+            try
+            {
+                using var content = new MultipartFormDataContent();
+                void Add(string name, string? value)
+                {
+                    if (!string.IsNullOrWhiteSpace(value))
+                        content.Add(new StringContent(value), name);
+                }
+
+                Add("Nombre", dto.Nombre);
+                Add("Direccion", dto.Direccion);
+                Add("Dpd", dto.Dpd);
+                Add("Telefono", dto.Telefono);
+                Add("Celular", dto.Celular);
+                Add("RazonSocial", dto.RazonSocial);
+                Add("Ruc", dto.Ruc);
+                Add("Ubigeo", dto.Ubigeo);
+                Add("Abreviacion", dto.Abreviacion);
+                Add("UsuarioSol", dto.UsuarioSol);
+                Add("ClaveSol", dto.ClaveSol);
+                Add("PasswordCertificado", dto.PasswordCertificado);
+                Add("GreClientId", dto.GreClientId);
+                Add("GreClientSecret", dto.GreClientSecret);
+                Add("Moneda", dto.Moneda);
+                content.Add(new StringContent(dto.EsTienda ? "true" : "false"), "EsTienda");
+                content.Add(new StringContent(dto.Estado ? "true" : "false"), "Estado");
+                content.Add(new StringContent(dto.AfectoIgv ? "true" : "false"), "AfectoIgv");
+
+                if (archivoCertificado != null)
+                {
+                    var stream = archivoCertificado.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+                    var streamContent = new StreamContent(stream);
+                    streamContent.Headers.ContentType = new MediaTypeHeaderValue(archivoCertificado.ContentType ?? "application/octet-stream");
+                    content.Add(streamContent, "ArchivoCertificado", archivoCertificado.Name);
+                }
+
+                var response = await _httpClient.PostAsync("almacen", content);
+                var body = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                    return (false, ExtraerMensajeError(body) ?? $"Error {(int)response.StatusCode}", null);
+
+                var data = JsonSerializer.Deserialize<AlmacenDTO>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                return (true, null, data);
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message, null);
+            }
+        }
+
+        public async Task<(bool Ok, string? Mensaje)> UpdateAlmacen(int id, AlmacenDTO almacen)
         {
             try
             {
                 var response = await _httpClient.PutAsJsonAsync($"almacen/{id}", almacen);
-                return response.IsSuccessStatusCode;
+                if (response.IsSuccessStatusCode)
+                    return (true, null);
+
+                var body = await response.Content.ReadAsStringAsync();
+                return (false, ExtraerMensajeError(body) ?? $"Error al actualizar ({(int)response.StatusCode}).");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error actualizando almacen: {ex.Message}");
-                return false;
+                return (false, ex.Message);
             }
         }
 
- 
- 
+        public async Task<(bool Ok, string? Mensaje)> UpdateSunatAsync(
+            int id,
+            AlmacenDTO dto,
+            IBrowserFile? archivoCertificado)
+        {
+            try
+            {
+                using var content = new MultipartFormDataContent();
+                void Add(string name, string? value)
+                {
+                    if (!string.IsNullOrWhiteSpace(value))
+                        content.Add(new StringContent(value), name);
+                }
+
+                Add("RazonSocial", dto.RazonSocial);
+                Add("Abreviacion", dto.Abreviacion);
+                Add("UsuarioSol", dto.UsuarioSol);
+                Add("ClaveSol", dto.ClaveSol);
+                Add("PasswordCertificado", dto.PasswordCertificado);
+                Add("GreClientId", dto.GreClientId);
+                Add("GreClientSecret", dto.GreClientSecret);
+                content.Add(new StringContent(dto.AfectoIgv ? "true" : "false"), "AfectoIgv");
+
+                if (archivoCertificado != null)
+                {
+                    var stream = archivoCertificado.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+                    var streamContent = new StreamContent(stream);
+                    streamContent.Headers.ContentType = new MediaTypeHeaderValue(archivoCertificado.ContentType ?? "application/octet-stream");
+                    content.Add(streamContent, "ArchivoCertificado", archivoCertificado.Name);
+                }
+
+                var response = await _httpClient.PutAsync($"almacen/{id}/sunat", content);
+                var body = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                    return (false, ExtraerMensajeError(body) ?? $"Error {(int)response.StatusCode}");
+
+                return (true, ExtraerMensajeError(body) ?? "Credenciales SUNAT actualizadas.");
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
+        }
+
+        public async Task<(bool Ok, string? Mensaje)> SeedSunatCredsAsync()
+        {
+            try
+            {
+                var response = await _httpClient.PostAsync("almacen/seed-sunat-creds", null);
+                var body = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                    return (false, ExtraerMensajeError(body) ?? $"Error {(int)response.StatusCode}");
+                return (true, ExtraerMensajeError(body) ?? "Seed ejecutado.");
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
+        }
+
         public async Task<bool> SetAlmacenEstado(int id, bool estado)
         {
             try
@@ -131,21 +219,36 @@ namespace GSCommerce.Client.Services
                 var response = await _httpClient.PatchAsJsonAsync($"almacen/{id}/estado", new AlmacenEstadoDTO { Estado = estado });
                 return response.IsSuccessStatusCode;
             }
-            catch (Exception ex)
+            catch
             {
-                Console.WriteLine($"Error actualizando estado del almacen: {ex.Message}");
                 return false;
             }
         }
 
- 
- 
-        // Clase para manejar la respuesta con paginación
+        private static string? ExtraerMensajeError(string? body)
+        {
+            if (string.IsNullOrWhiteSpace(body))
+                return null;
+
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.TryGetProperty("mensaje", out var mensajeProp))
+                    return mensajeProp.GetString();
+            }
+            catch
+            {
+                // ignore
+            }
+
+            return body.Length <= 200 ? body : null;
+        }
+
         public class AlmacenResponse
         {
             public int TotalItems { get; set; }
             public int TotalPages { get; set; }
-            public List<AlmacenDTO> Data { get; set; } = new List<AlmacenDTO>();
+            public List<AlmacenDTO> Data { get; set; } = new();
         }
     }
 }

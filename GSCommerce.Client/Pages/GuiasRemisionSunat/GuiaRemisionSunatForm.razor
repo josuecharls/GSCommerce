@@ -506,6 +506,9 @@
     [Parameter]
     public int? Id { get; set; }
 
+    [SupplyParameterFromQuery(Name = "desdeFardos")]
+    public string? DesdeFardos { get; set; }
+
     private GuiaRemisionSunatDTO guia = new();
     private List<AlmacenDTO> almacenes = new();
     private List<CatalogoItemDTO> motivosTraslado = new();
@@ -570,11 +573,67 @@
 
                 var userId = await AuthService.GetUserId();
                 guia.IdUsuario = userId;
+
+                if (string.Equals(DesdeFardos, "1", StringComparison.OrdinalIgnoreCase))
+                    await PrecargarDesdeFardosAsync();
             }
         }
         finally
         {
             cargando = false;
+        }
+    }
+
+    private async Task PrecargarDesdeFardosAsync()
+    {
+        try
+        {
+            var json = await JS.InvokeAsync<string?>("sessionStorage.getItem", "fardosGrePayload");
+            if (string.IsNullOrWhiteSpace(json))
+                return;
+
+            var consolidado = System.Text.Json.JsonSerializer.Deserialize<FardoConsolidadoDTO>(json,
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (consolidado == null)
+                return;
+
+            await JS.InvokeVoidAsync("sessionStorage.removeItem", "fardosGrePayload");
+
+            guia.IdAlmacen = consolidado.IdAlmacen;
+            guia.RucRemitente = consolidado.RucRemitente ?? "";
+            guia.RazonSocialRemitente = consolidado.RazonSocialRemitente ?? "";
+            guia.DireccionRemitente = consolidado.DireccionRemitente ?? "";
+            guia.UbigeoRemitente = consolidado.UbigeoRemitente ?? "";
+            guia.DireccionPartida = consolidado.DireccionRemitente ?? "";
+            guia.UbigeoPartida = consolidado.UbigeoRemitente ?? "";
+            guia.Serie = consolidado.SerieGuia ?? "";
+            guia.Observaciones = $"Generado desde Fardos {consolidado.Fecha:dd/MM/yyyy}";
+            guia.NumeroBultos = consolidado.Items.Sum(i => i.Cantidad);
+
+            if (string.IsNullOrEmpty(guia.Serie) && guia.IdAlmacen.HasValue)
+            {
+                var serieAlmacen = await SerieGuiaService.ObtenerPorAlmacenAsync(guia.IdAlmacen.Value);
+                if (serieAlmacen != null)
+                    guia.Serie = serieAlmacen.Serie;
+                else
+                    mensajeErrorSerie = "⚠ Este almacén no tiene serie de guía configurada";
+            }
+
+            guia.Detalles = consolidado.Items.Select((item, idx) => new GuiaRemisionDetalleItemDTO
+            {
+                Item = idx + 1,
+                IdArticulo = item.IdArticulo,
+                DescripcionArticulo = item.Descripcion,
+                Cantidad = item.Cantidad,
+                UnidadMedida = "NIU",
+                ExisteEnBD = true
+            }).ToList();
+
+            await CargarDireccionesRemitente();
+        }
+        catch
+        {
+            // Si falla la precarga, el usuario completa la GRE a mano
         }
     }
 

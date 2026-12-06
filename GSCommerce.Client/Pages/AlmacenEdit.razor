@@ -1,114 +1,228 @@
 ﻿@page "/almacen/edit/{id:int}"
+@using System.Text.RegularExpressions
 @using GSCommerce.Client.Models
 @using GSCommerce.Client.Services
 @using Microsoft.AspNetCore.Authorization
-@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@using Microsoft.AspNetCore.Components.Forms
+@attribute [Authorize]
 @inject AlmacenService AlmacenService
+@inject AuthService AuthService
 @inject NavigationManager Navigation
 
-<h3>🏢 Editar Almacén</h3>
+<h3><i class="bi bi-pencil-square me-1"></i> Editar Almacén</h3>
 
 @if (!string.IsNullOrEmpty(mensaje))
 {
-    <div class="alert @mensajeClase">@mensaje</div>
+    <div class="alert @mensajeClase alert-dismissible fade show" role="alert">
+        @mensaje
+        <button type="button" class="btn-close" @onclick="() => mensaje = null"></button>
+    </div>
 }
 
-@if (!isLoading)
+@if (isLoading)
 {
-    <div class="card p-4">
+    <p class="text-muted">Cargando...</p>
+}
+else if (almacen.IdAlmacen == 0)
+{
+    <div class="alert alert-warning">No se encontró el almacén solicitado.</div>
+    <button class="btn btn-secondary" @onclick="Cancel">Volver</button>
+}
+else
+{
+    <div class="card p-4 mb-3">
+        <h5 class="mb-3">Datos del local</h5>
         <div class="row">
             <div class="col-md-6">
                 <div class="mb-3">
-                    <label class="form-label">Nombre</label>
-                    <input type="text" class="form-control" @bind="almacen.Nombre" required />
+                    <label class="form-label">Nombre <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" @bind="almacen.Nombre" maxlength="100" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Dirección</label>
-                    <input type="text" class="form-control" @bind="almacen.Direccion" required />
+                    <label class="form-label">Dirección <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" @bind="almacen.Direccion" maxlength="150" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Departamento, Provincia, Distrito</label>
-                    <input type="text" class="form-control" @bind="almacen.Dpd" />
+                    <input type="text" class="form-control" @bind="almacen.Dpd" maxlength="100" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Ubigeo</label>
+                    <input type="text" class="form-control" @bind="almacen.Ubigeo" maxlength="6" inputmode="numeric" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Teléfono</label>
-                    <input type="text" class="form-control" @bind="almacen.Telefono" pattern="\d{9}" maxlength="9" />
+                    <input type="text" class="form-control" @bind="almacen.Telefono" maxlength="10" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Celular</label>
-                    <input type="text" class="form-control" @bind="almacen.Celular" pattern="\d{9}" maxlength="9" />
+                    <input type="text" class="form-control" @bind="almacen.Celular" maxlength="9" inputmode="numeric" />
                 </div>
             </div>
-
             <div class="col-md-6">
                 <div class="mb-3">
                     <label class="form-label">Razón Social</label>
-                    <input type="text" class="form-control" @bind="almacen.RazonSocial" />
+                    <input type="text" class="form-control" @bind="almacen.RazonSocial" maxlength="100" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label">RUC</label>
-                    <input type="text" class="form-control" @bind="almacen.Ruc" pattern="\d{11}" maxlength="11" />
+                    <input type="text" class="form-control" @bind="almacen.Ruc" maxlength="11" inputmode="numeric" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Abreviación</label>
+                    <input type="text" class="form-control" @bind="almacen.Abreviacion" maxlength="20" />
                 </div>
                 <div class="form-check mb-3">
                     <input type="checkbox" class="form-check-input" id="esTienda" @bind="almacen.EsTienda" />
                     <label class="form-check-label" for="esTienda">¿Es Tienda?</label>
                 </div>
+                <div class="form-check mb-3">
+                    <input type="checkbox" class="form-check-input" id="afectoIgv" @bind="almacen.AfectoIgv" />
+                    <label class="form-check-label" for="afectoIgv">Afecto IGV</label>
+                </div>
             </div>
         </div>
-
-        <div class="text-center mt-3">
+        <div class="text-center">
             <button class="btn btn-primary" @onclick="UpdateAlmacen" disabled="@isSaving">
-                <i class="bi bi-floppy2"></i> Guardar Cambios
+                @if (isSaving)
+                {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                }
+                else
+                {
+                    <i class="bi bi-floppy2"></i>
+                }
+                Guardar datos
             </button>
-            <button class="btn btn-secondary" @onclick="Cancel"><i class="bi bi-x-lg"></i> Cancelar</button>
+            <button class="btn btn-secondary" @onclick="Cancel" disabled="@isSaving">Cancelar</button>
+        </div>
+    </div>
+
+    <div class="card p-4 mb-3">
+        <h5 class="mb-3">Credenciales SUNAT</h5>
+        <p class="small text-muted">
+            Archivo actual: <strong>@(string.IsNullOrWhiteSpace(almacen.Certificado) ? "(ninguno)" : almacen.Certificado)</strong>
+            @(almacen.TieneCertificadoConfigurado ? " — presente en servidor." : " — no encontrado en carpeta Certificados.")
+            GRE: @(almacen.TieneGreConfigurado ? "configurado" : "sin configurar").
+        </p>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Usuario SOL</label>
+                <input class="form-control" @bind="almacen.UsuarioSol" maxlength="20" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Clave SOL</label>
+                <input class="form-control" type="password" @bind="almacen.ClaveSol" maxlength="20" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Password certificado</label>
+                <input class="form-control" type="password" @bind="almacen.PasswordCertificado" maxlength="50"
+                       placeholder="Solo si rota password o sube archivo" />
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Nuevo certificado .p12 / .pfx (opcional)</label>
+                <InputFile OnChange="OnCertSelected" accept=".p12,.pfx" class="form-control" />
+                @if (archivoCert != null)
+                {
+                    <div class="form-text">@archivoCert.Name</div>
+                }
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">GRE Client ID</label>
+                <input class="form-control" @bind="almacen.GreClientId" maxlength="80" />
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">GRE Client Secret</label>
+                <input class="form-control" type="password" @bind="almacen.GreClientSecret" maxlength="80" />
+            </div>
+        </div>
+        <div class="text-center">
+            <button class="btn btn-warning" @onclick="GuardarSunat" disabled="@isSavingSunat">
+                @if (isSavingSunat)
+                {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                }
+                else
+                {
+                    <i class="bi bi-shield-lock"></i>
+                }
+                Guardar credenciales SUNAT
+            </button>
         </div>
     </div>
 }
-else
-{
-    <p>Cargando...</p>
-}
 
 @code {
+    private const int IdUsuarioSistemas = 4033;
+    private static readonly Regex SoloDigitos = new(@"^\d+$", RegexOptions.Compiled);
+
     [Parameter] public int Id { get; set; }
     private AlmacenDTO almacen = new();
+    private IBrowserFile? archivoCert;
     private bool isLoading = true;
     private bool isSaving;
+    private bool isSavingSunat;
     private string? mensaje;
     private string mensajeClase = "alert-danger";
 
     protected override async Task OnInitializedAsync()
     {
-        isLoading = true;
-        almacen = await AlmacenService.GetAlmacenById(Id) ?? new AlmacenDTO();
-        if (almacen.IdAlmacen == 0)
+        var userId = await AuthService.GetUserId();
+        if (userId != IdUsuarioSistemas)
         {
-            mensaje = "No se encontró el almacén solicitado.";
-            mensajeClase = "alert-warning";
+            Navigation.NavigateTo("/", replace: true);
+            return;
         }
-        isLoading = false;
+
+        isLoading = true;
+        try
+        {
+            almacen = await AlmacenService.GetAlmacenById(Id) ?? new AlmacenDTO();
+            if (almacen.IdAlmacen == 0)
+            {
+                mensaje = "No se encontró el almacén solicitado.";
+                mensajeClase = "alert-warning";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensaje = $"Error al cargar: {ex.Message}";
+            mensajeClase = "alert-danger";
+            almacen = new AlmacenDTO();
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
+
+    private void OnCertSelected(InputFileChangeEventArgs e) => archivoCert = e.File;
 
     private async Task UpdateAlmacen()
     {
-        if (string.IsNullOrWhiteSpace(almacen.Nombre) || string.IsNullOrWhiteSpace(almacen.Direccion))
+        if (isSaving || almacen.IdAlmacen == 0) return;
+
+        var error = ValidarLocal();
+        if (error != null)
         {
-            mensaje = "Nombre y dirección son obligatorios.";
+            mensaje = error;
             mensajeClase = "alert-warning";
             return;
         }
 
+        NormalizarLocal();
         isSaving = true;
         mensaje = null;
         try
         {
-            if (await AlmacenService.UpdateAlmacen(Id, almacen))
+            var (ok, detalle) = await AlmacenService.UpdateAlmacen(Id, almacen);
+            if (ok)
             {
-                Navigation.NavigateTo("/almacen");
+                mensaje = "Datos del local guardados.";
+                mensajeClase = "alert-success";
                 return;
             }
-
-            mensaje = "No se pudieron guardar los cambios. Verifique los datos e intente nuevamente.";
+            mensaje = detalle ?? "No se pudieron guardar los cambios.";
             mensajeClase = "alert-danger";
         }
         finally
@@ -117,8 +231,75 @@ else
         }
     }
 
-    private void Cancel()
+    private async Task GuardarSunat()
     {
-        Navigation.NavigateTo("/almacen");
+        if (isSavingSunat || almacen.IdAlmacen == 0) return;
+
+        if (archivoCert != null && string.IsNullOrWhiteSpace(almacen.PasswordCertificado))
+        {
+            mensaje = "Indique la contraseña del certificado a subir.";
+            mensajeClase = "alert-warning";
+            return;
+        }
+
+        isSavingSunat = true;
+        try
+        {
+            var (ok, detalle) = await AlmacenService.UpdateSunatAsync(Id, almacen, archivoCert);
+            if (ok)
+            {
+                mensaje = detalle ?? "Credenciales SUNAT actualizadas (se propagan a otros almacenes del mismo RUC).";
+                mensajeClase = "alert-success";
+                archivoCert = null;
+                almacen = await AlmacenService.GetAlmacenById(Id) ?? almacen;
+            }
+            else
+            {
+                mensaje = detalle ?? "Error al guardar SUNAT.";
+                mensajeClase = "alert-danger";
+            }
+        }
+        finally
+        {
+            isSavingSunat = false;
+        }
     }
+
+    private string? ValidarLocal()
+    {
+        if (string.IsNullOrWhiteSpace(almacen.Nombre)) return "El nombre es obligatorio.";
+        if (string.IsNullOrWhiteSpace(almacen.Direccion)) return "La dirección es obligatoria.";
+        if (!string.IsNullOrWhiteSpace(almacen.Ruc))
+        {
+            var ruc = almacen.Ruc.Trim();
+            if (ruc.Length != 11 || !SoloDigitos.IsMatch(ruc)) return "El RUC debe tener exactamente 11 dígitos.";
+        }
+        if (!string.IsNullOrWhiteSpace(almacen.Ubigeo))
+        {
+            var ubi = almacen.Ubigeo.Trim();
+            if (ubi.Length != 6 || !SoloDigitos.IsMatch(ubi)) return "El ubigeo debe tener exactamente 6 dígitos.";
+        }
+        if (!string.IsNullOrWhiteSpace(almacen.Celular))
+        {
+            var cel = almacen.Celular.Trim();
+            if (cel.Length != 9 || !SoloDigitos.IsMatch(cel)) return "El celular debe tener exactamente 9 dígitos.";
+        }
+        return null;
+    }
+
+    private void NormalizarLocal()
+    {
+        almacen.Nombre = almacen.Nombre.Trim();
+        almacen.Direccion = almacen.Direccion.Trim();
+        almacen.Dpd = string.IsNullOrWhiteSpace(almacen.Dpd) ? null : almacen.Dpd.Trim();
+        almacen.Telefono = string.IsNullOrWhiteSpace(almacen.Telefono) ? null : almacen.Telefono.Trim();
+        almacen.Celular = string.IsNullOrWhiteSpace(almacen.Celular) ? null : almacen.Celular.Trim();
+        almacen.RazonSocial = string.IsNullOrWhiteSpace(almacen.RazonSocial) ? null : almacen.RazonSocial.Trim();
+        almacen.Ruc = string.IsNullOrWhiteSpace(almacen.Ruc) ? null : almacen.Ruc.Trim();
+        almacen.Ubigeo = string.IsNullOrWhiteSpace(almacen.Ubigeo) ? null : almacen.Ubigeo.Trim();
+        almacen.Abreviacion = string.IsNullOrWhiteSpace(almacen.Abreviacion) ? null : almacen.Abreviacion.Trim();
+        almacen.IdAlmacen = Id;
+    }
+
+    private void Cancel() => Navigation.NavigateTo("/almacen");
 }

@@ -2,98 +2,298 @@
 @using GSCommerce.Client.Models
 @using GSCommerce.Client.Services
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
 @attribute [Authorize]
 @inject AlmacenService AlmacenService
+@inject AuthService AuthService
 @inject NavigationManager Navigation
 
- 
-<h3>🏢 Nuevo Almacén</h3>
+<h3><i class="bi bi-building-add me-1"></i> Nuevo Almacén</h3>
+<p class="text-muted">Alta de tienda o razón social alineada a SUNAT. Solo sistemas.</p>
 
-@if (!isLoading)
+@if (!string.IsNullOrEmpty(mensaje))
 {
-    <div class="card p-4">
-        <div class="row">
-            <!-- Campos del formulario -->
-            <div class="col-md-6">
-                <div class="mb-3">
-                    <label class="form-label">Nombre</label>
-                    <input type="text" class="form-control" @bind="almacen.Nombre" required />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Dirección</label>
-                    <input type="text" class="form-control" @bind="almacen.Direccion" required />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Departamento, Provincia, Distrito</label>
-                    <input type="text" class="form-control" @bind="almacen.Dpd" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Teléfono</label>
-                    <input type="text" class="form-control" @bind="almacen.Telefono" pattern="\d{9}" maxlength="9" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Celular</label>
-                    <input type="text" class="form-control" @bind="almacen.Celular" pattern="\d{9}" maxlength="9" />
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="mb-3">
-                    <label class="form-label">Razón Social</label>
-                    <input type="text" class="form-control" @bind="almacen.RazonSocial" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">RUC</label>
-                    <input type="text" class="form-control" @bind="almacen.Ruc" pattern="\d{11}" maxlength="11" />
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Estado</label>
-                    <select class="form-control" @bind="almacen.Estado">
-                        <option value="true">Habilitado</option>
-                        <option value="false">Inhabilitado</option>
-                    </select>
-                </div>
-                <div class="form-check mb-3">
-                    <input type="checkbox" class="form-check-input" id="esTienda" @bind="almacen.EsTienda" />
-                    <label class="form-check-label" for="esTienda">¿Es Tienda?</label>
-                </div>
-            </div>
-        </div>
-
-        <!-- Botones -->
-        <div class="text-center mt-3">
-            <button class="btn btn-primary" @onclick="SaveAlmacen"><i class="bi bi-floppy2"></i>  Guardar</button>
-            <button class="btn btn-danger" @onclick="Cancel"><i class="bi bi-x-lg"></i> Cancelar</button>
-        </div>
+    <div class="alert @mensajeClase alert-dismissible fade show" role="alert">
+        @mensaje
+        <button type="button" class="btn-close" @onclick="() => mensaje = null"></button>
     </div>
+}
+
+@if (!accesoOk)
+{
+    <p class="text-muted">Verificando acceso...</p>
 }
 else
 {
-    <p>Cargando...</p>
+    <div class="card p-4 mb-3">
+        <h5 class="mb-3">1. Datos del local</h5>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Nombre <span class="text-danger">*</span></label>
+                <input class="form-control" @bind="modelo.Nombre" maxlength="100" />
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Dirección <span class="text-danger">*</span></label>
+                <input class="form-control" @bind="modelo.Direccion" maxlength="150" />
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label">Departamento, Provincia, Distrito</label>
+                <input class="form-control" @bind="modelo.Dpd" maxlength="100" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Ubigeo</label>
+                <input class="form-control" @bind="modelo.Ubigeo" maxlength="6" inputmode="numeric" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Teléfono</label>
+                <input class="form-control" @bind="modelo.Telefono" maxlength="10" />
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">Celular</label>
+                <input class="form-control" @bind="modelo.Celular" maxlength="9" />
+            </div>
+            <div class="col-md-3 mb-3 d-flex align-items-end">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="esTienda" @bind="modelo.EsTienda" />
+                    <label class="form-check-label" for="esTienda">Es tienda</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card p-4 mb-3">
+        <h5 class="mb-3">2. Datos SUNAT (emisor)</h5>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label class="form-label">RUC <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <input class="form-control" @bind="modelo.Ruc" maxlength="11" inputmode="numeric" />
+                    <button class="btn btn-outline-secondary" type="button" @onclick="BuscarEmisor" disabled="@buscandoEmisor">
+                        @if (buscandoEmisor)
+                        {
+                            <span class="spinner-border spinner-border-sm"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-search"></i>
+                        }
+                        Buscar
+                    </button>
+                </div>
+                @if (rucExistente)
+                {
+                    <div class="form-text text-success">RUC existente: se reutilizará certificado y credenciales.</div>
+                }
+            </div>
+            <div class="col-md-8 mb-3">
+                <label class="form-label">Razón Social @(rucExistente ? "" : "*")</label>
+                <input class="form-control" @bind="modelo.RazonSocial" maxlength="100" disabled="@rucExistente" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Abreviación</label>
+                <input class="form-control" @bind="modelo.Abreviacion" maxlength="20" disabled="@rucExistente" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Usuario SOL @(rucExistente ? "" : "*")</label>
+                <input class="form-control" @bind="modelo.UsuarioSol" maxlength="20" disabled="@rucExistente" />
+            </div>
+            <div class="col-md-4 mb-3">
+                <label class="form-label">Clave SOL @(rucExistente ? "" : "*")</label>
+                <input class="form-control" type="password" @bind="modelo.ClaveSol" maxlength="20" disabled="@rucExistente" />
+            </div>
+            <div class="col-md-4 mb-3 d-flex align-items-end">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="afectoIgv" @bind="modelo.AfectoIgv" disabled="@rucExistente" />
+                    <label class="form-check-label" for="afectoIgv">Afecto IGV</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!rucExistente)
+    {
+        <div class="card p-4 mb-3">
+            <h5 class="mb-3">3. Certificado digital (RUC nuevo)</h5>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Archivo .p12 / .pfx <span class="text-danger">*</span></label>
+                    <InputFile OnChange="OnCertSelected" accept=".p12,.pfx" class="form-control" />
+                    @if (archivoCert != null)
+                    {
+                        <div class="form-text">@archivoCert.Name (@(archivoCert.Size / 1024) KB)</div>
+                    }
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Contraseña del certificado <span class="text-danger">*</span></label>
+                    <input class="form-control" type="password" @bind="modelo.PasswordCertificado" maxlength="50" />
+                </div>
+            </div>
+        </div>
+
+        <div class="card p-4 mb-3">
+            <h5 class="mb-3">4. API GRE SUNAT (RUC nuevo)</h5>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Client ID <span class="text-danger">*</span></label>
+                    <input class="form-control" @bind="modelo.GreClientId" maxlength="80" />
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Client Secret <span class="text-danger">*</span></label>
+                    <input class="form-control" type="password" @bind="modelo.GreClientSecret" maxlength="80" />
+                </div>
+            </div>
+            <p class="small text-muted mb-0">Obtener en el portal de SUNAT (API CPE / GRE) para el RUC emisor.</p>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            Certificado: <strong>@(modelo.Certificado ?? "(configurado)")</strong>
+            @(modelo.TieneCertificadoConfigurado ? " — archivo presente en servidor." : " — verifique que el archivo exista en Certificados del VPS.")
+            GRE: @(modelo.TieneGreConfigurado ? "configurado" : "sin ClientId/Secret (configure en Editar si necesita guías)").
+        </div>
+    }
+
+    <div class="text-center mb-4">
+        <button class="btn btn-primary me-2" @onclick="Guardar" disabled="@guardando">
+            @if (guardando)
+            {
+                <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            else
+            {
+                <i class="bi bi-floppy2"></i>
+            }
+            Guardar
+        </button>
+        <button class="btn btn-secondary" @onclick="Cancelar" disabled="@guardando">Cancelar</button>
+    </div>
 }
 
 @code {
-    private AlmacenDTO almacen = new();
-    private bool isLoading = false;
+    private const int IdUsuarioSistemas = 4033;
+    private AlmacenDTO modelo = new() { EsTienda = true, Estado = true, AfectoIgv = true, Moneda = "PEN" };
+    private IBrowserFile? archivoCert;
+    private bool accesoOk;
+    private bool guardando;
+    private bool buscandoEmisor;
+    private bool rucExistente;
+    private string? mensaje;
+    private string mensajeClase = "alert-info";
 
     protected override async Task OnInitializedAsync()
     {
-        isLoading = true;
-        almacen = new AlmacenDTO();
-        isLoading = false;
-    }
-
-    private async Task SaveAlmacen()
-    {
-        if (await AlmacenService.CreateAlmacen(almacen))
+        var userId = await AuthService.GetUserId();
+        if (userId != IdUsuarioSistemas)
         {
-            Navigation.NavigateTo("/almacen");
+            Navigation.NavigateTo("/", replace: true);
+            return;
         }
- 
+        accesoOk = true;
     }
 
-    private void Cancel()
+    private void OnCertSelected(InputFileChangeEventArgs e)
     {
-        Navigation.NavigateTo("/almacen");
+        archivoCert = e.File;
+    }
+
+    private async Task BuscarEmisor()
+    {
+        var ruc = (modelo.Ruc ?? string.Empty).Trim();
+        if (ruc.Length != 11)
+        {
+            Mostrar("Ingrese un RUC de 11 dígitos para buscar.", "alert-warning");
+            return;
+        }
+
+        buscandoEmisor = true;
+        try
+        {
+            var emisor = await AlmacenService.GetEmisorPorRuc(ruc);
+            if (emisor == null)
+            {
+                rucExistente = false;
+                Mostrar("RUC no encontrado: complete certificado, SOL y API GRE como razón social nueva.", "alert-info");
+                return;
+            }
+
+            rucExistente = true;
+            modelo.Ruc = emisor.Ruc;
+            modelo.RazonSocial = emisor.RazonSocial;
+            modelo.Abreviacion = emisor.Abreviacion;
+            modelo.UsuarioSol = emisor.UsuarioSol;
+            modelo.ClaveSol = emisor.ClaveSol;
+            modelo.AfectoIgv = emisor.AfectoIgv;
+            modelo.Certificado = emisor.Certificado;
+            modelo.TieneCertificadoConfigurado = emisor.TieneCertificadoConfigurado;
+            modelo.TieneGreConfigurado = emisor.TieneGreConfigurado;
+            archivoCert = null;
+            Mostrar("RUC existente: se copiarán certificado y credenciales al nuevo almacén.", "alert-success");
+        }
+        finally
+        {
+            buscandoEmisor = false;
+        }
+    }
+
+    private async Task Guardar()
+    {
+        if (guardando) return;
+
+        if (string.IsNullOrWhiteSpace(modelo.Nombre) || string.IsNullOrWhiteSpace(modelo.Direccion))
+        {
+            Mostrar("Nombre y dirección son obligatorios.", "alert-warning");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(modelo.Ruc) || modelo.Ruc.Trim().Length != 11)
+        {
+            Mostrar("RUC inválido.", "alert-warning");
+            return;
+        }
+
+        if (!rucExistente)
+        {
+            if (archivoCert == null)
+            {
+                Mostrar("Suba el certificado .p12/.pfx.", "alert-warning");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(modelo.PasswordCertificado) ||
+                string.IsNullOrWhiteSpace(modelo.UsuarioSol) ||
+                string.IsNullOrWhiteSpace(modelo.ClaveSol) ||
+                string.IsNullOrWhiteSpace(modelo.RazonSocial) ||
+                string.IsNullOrWhiteSpace(modelo.GreClientId) ||
+                string.IsNullOrWhiteSpace(modelo.GreClientSecret))
+            {
+                Mostrar("Complete Razón Social, SOL, certificado y API GRE.", "alert-warning");
+                return;
+            }
+        }
+
+        guardando = true;
+        try
+        {
+            var (ok, detalle, _) = await AlmacenService.CreateAlmacenAsync(modelo, rucExistente ? null : archivoCert);
+            if (ok)
+            {
+                Mostrar("Almacén creado. Configure series de comprobantes y guía de remisión si aún no existen.", "alert-success");
+                await Task.Delay(800);
+                Navigation.NavigateTo("/almacen");
+                return;
+            }
+            Mostrar(detalle ?? "No se pudo crear el almacén.", "alert-danger");
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private void Cancelar() => Navigation.NavigateTo("/almacen");
+
+    private void Mostrar(string texto, string clase)
+    {
+        mensaje = texto;
+        mensajeClase = clase;
     }
 }

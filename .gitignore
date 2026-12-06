@@ -57,3 +57,9 @@ obj/
 
 ## Rider
 .idea/
+
+## Certificados digitales SUNAT (no versionar)
+**/Certificados/*.p12
+**/Certificados/*.pfx
+**/Certificados/*.P12
+**/Certificados/*.PFX

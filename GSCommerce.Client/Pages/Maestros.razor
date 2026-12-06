@@ -19,14 +19,17 @@
             </div>
         </div>
 
-        <div class="card text-center shadow-lg p-3"
-             style="width: 150px; height: 180px; cursor: pointer; border-radius: 10px;"
-             @onclick="IrAAlmacen">
-            <div class="card-body d-flex flex-column align-items-center justify-content-center">
-                <i class="bi bi-shop" style="font-size: 3rem; color: #6c757d;"></i>
-                <h5 class="fw-bold mt-2 text-uppercase" style="white-space: nowrap;">Almacén</h5>
+        @if (cargo == "ADMINISTRADOR" || userId == IdUsuarioSistemas)
+        {
+            <div class="card text-center shadow-lg p-3"
+                 style="width: 150px; height: 180px; cursor: pointer; border-radius: 10px;"
+                 @onclick="IrAAlmacen">
+                <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                    <i class="bi bi-shop" style="font-size: 3rem; color: #6c757d;"></i>
+                    <h5 class="fw-bold mt-2 text-uppercase" style="white-space: nowrap;">Almacén</h5>
+                </div>
             </div>
-        </div>
+        }
 
         <div class="card text-center shadow-lg p-3"
              style="width: 150px; height: 180px; cursor: pointer; border-radius: 10px;"
@@ -73,11 +76,14 @@
 </div>
 
 @code {
+    private const int IdUsuarioSistemas = 4033;
     private string? cargo;
+    private int? userId;
 
     protected override async Task OnInitializedAsync()
     {
         cargo = await AuthService.GetUserCargo();
+        userId = await AuthService.GetUserId();
     }
 
     private void IrAPersonal()

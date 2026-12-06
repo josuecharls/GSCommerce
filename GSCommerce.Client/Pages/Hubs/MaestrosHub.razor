@@ -65,12 +65,12 @@
         </div>
     }
 
-    @if (cargo == "ADMINISTRADOR")
+    @if (cargo == "ADMINISTRADOR" || userId == IdUsuarioSistemas)
     {
         <div class="col">
             <HubCard 
                 Title="Almacenes" 
-                Description="Gestionar almacenes"
+                Description="@(userId == IdUsuarioSistemas ? "Gestionar almacenes y SUNAT" : "Habilitar o deshabilitar tiendas en reportes")"
                 IconClass="bi-building"
                 Url="/almacen" />
         </div>

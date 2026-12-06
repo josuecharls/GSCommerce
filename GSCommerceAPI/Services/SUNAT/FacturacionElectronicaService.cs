@@ -21,13 +21,13 @@ namespace GSCommerceAPI.Services.SUNAT
     {
         private readonly IWebHostEnvironment _env;
         private readonly SyscharlesContext _context;
-        //_billServiceClient
+        private readonly EmisorSunatService _emisorSunat;
 
-
-        public FacturacionElectronicaService(IWebHostEnvironment env, SyscharlesContext context)
+        public FacturacionElectronicaService(IWebHostEnvironment env, SyscharlesContext context, EmisorSunatService emisorSunat)
         {
             _env = env;
             _context = context;
+            _emisorSunat = emisorSunat;
         }
 
         public async Task<(bool exito, string mensaje)> EnviarResumenDiario(List<ComprobanteCabeceraDTO> comprobantes)
@@ -39,15 +39,16 @@ namespace GSCommerceAPI.Services.SUNAT
 
                 var empresa = comprobantes.First();
 
-                // Validar certificado digital
+                // Validar certificado digital desde BD
                 string nombreCertificado;
+                string passwordCertificado;
                 try
                 {
-                    nombreCertificado = GetCertificadoArchivo(empresa.RucEmisor);
+                    (nombreCertificado, passwordCertificado) = await _emisorSunat.ObtenerCertificadoOFailAsync(empresa.RucEmisor);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    return (false, "Certificado digital no configurado para el emisor.");
+                    return (false, $"Certificado digital no configurado para el emisor: {ex.Message}");
                 }
 
                 string rutaCertificado = Path.Combine(_env.ContentRootPath, "Certificados", nombreCertificado);
@@ -77,7 +78,6 @@ namespace GSCommerceAPI.Services.SUNAT
                 xmlDoc.Save(rutaXml);
 
                 // 2. Firmar XML
-                string passwordCertificado = GetCertificadoPassword(empresa.RucEmisor);
                 string hash = FirmarXml(resumenXml, rutaCertificado, passwordCertificado, rutaXml);
 
                 // 3. Comprimir a ZIP
@@ -246,7 +246,6 @@ namespace GSCommerceAPI.Services.SUNAT
                 var codigoTipoDoc = ObtenerCodigoTipoDocumentoSUNAT(comprobante.TipoDocumento);
                 var nombreXml = $"{comprobante.RucEmisor}-{codigoTipoDoc}-{comprobante.Serie}-{comprobante.Numero:D8}.xml";
                 var rutaXml = Path.Combine(_env.ContentRootPath, "Facturacion", nombreXml);
-                var rutaCertificado = Path.Combine(_env.ContentRootPath, "Certificados", GetCertificadoArchivo(comprobante.RucEmisor));
 
                 var (generado, msg, hash) = await GenerarYFirmarFacturaAsync(comprobante, rutaXml);
                 if (!generado) return (false, msg);
@@ -357,9 +356,9 @@ namespace GSCommerceAPI.Services.SUNAT
                 // TEMPORAL: Guardar XML generado antes de firmar para revisión
                 var rutaXmlTemporal = Path.Combine(_env.ContentRootPath, "Facturacion", $"temp_sin_firma_{Guid.NewGuid()}.xml"); await File.WriteAllTextAsync(rutaXmlTemporal, xml);
 
-                // 2. Ruta del certificado digital (Certificados/RUC.p12)
-                var certificadoPath = Path.Combine(_env.ContentRootPath, "Certificados", GetCertificadoArchivo(comprobante.RucEmisor));
-                var passwordCertificado = GetCertificadoPassword(comprobante.RucEmisor);
+                // 2. Certificado digital desde BD (Almacen.Certificado / PasswordCertificado)
+                var (nombreCert, passwordCertificado) = await _emisorSunat.ObtenerCertificadoOFailAsync(comprobante.RucEmisor);
+                var certificadoPath = Path.Combine(_env.ContentRootPath, "Certificados", nombreCert);
                 var codigoTipoDoc = ObtenerCodigoTipoDocumentoSUNAT(comprobante.TipoDocumento);
 
                 // 3. Ruta de salida del archivo XML firmado
@@ -1149,34 +1148,6 @@ namespace GSCommerceAPI.Services.SUNAT
             {
                 //Console.WriteLine($"{etiqueta} ex[{depth}] {e.GetType().Name}: {e.Message}");
             }
-        }
-
-        private string GetCertificadoArchivo(string rucEmisor)
-        {
-            return rucEmisor switch
-            {
-                "20611555203" => "certificadoCEMAVI.p12",
-                "20613191624" => "certificadoFATISHOP.p12",
-                "20611746751" => "certificadoLYMARIN.p12",
-                "20606834048" => "certificadoROMAGE.p12",
-                "20611645199" => "certificadoOREMA.p12",
-                "20615833879" => "certificadoBKD.p12",
-                _ => throw new Exception("RUC no registrado para emisión electrónica")
-            };
-        }
-
-        private string GetCertificadoPassword(string rucEmisor)
-        {
-            return rucEmisor switch
-            {
-                "20611555203" => "agglythes123",
-                "20613191624" => "Fe101010",
-                "20611746751" => "Marin123",
-                "20606834048" => "Grupog2021",
-                "20611645199" => "e9gooyd84pfzqo0y",
-                "20615833879" => "e9gooyd84",
-                _ => throw new Exception("RUC no registrado para contraseña de certificado")
-            };
         }
 
         private string ObtenerDetalleFaultException(FaultException ex)
