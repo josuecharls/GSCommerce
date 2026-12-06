@@ -58,6 +58,11 @@ builder.Services.AddScoped<IAproximacionGastosReportProvider, AproximacionGastos
 builder.Services.AddScoped<IAproximacionGastosEmailService, AproximacionGastosEmailService>();
 builder.Services.AddScoped<TipoCambioDiarioService>();
 builder.Services.AddScoped<GSCommerceAPI.Services.PasswordHasherService>();
+builder.Services.Configure<HostOptions>(options =>
+{
+    // Un BackgroundService con error no debe apagar toda la API (útil en local).
+    options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore;
+});
 builder.Services.AddHostedService<TicketValidationBackgroundService>();
 builder.Services.AddHostedService<ReporteAvanceHoraEmailBackgroundService>();
 builder.Services.AddHostedService<CuadroCajaEmailBackgroundService>();
@@ -65,10 +70,12 @@ builder.Services.AddHostedService<AproximacionGastosEmailBackgroundService>();
 builder.Services.AddHostedService<TipoCambioDiarioBackgroundService>();
 
 // Habilitar CORS para permitir llamadas desde el frontend
+// Development: localhost (Blazor). Production: AllowedOrigins en appsettings.Production.json
 var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
                      ?? (builder.Environment.IsDevelopment()
-                         ? new[] { "https://gscommerce.net/" }
+                         ? new[] { "https://localhost:7018", "http://localhost:5245" }
                          : Array.Empty<string>());
+
 
 if (allowedOrigins.Length == 0 && !builder.Environment.IsDevelopment())
 {

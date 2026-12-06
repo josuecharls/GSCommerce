@@ -59,8 +59,17 @@ builder.Services.AddScoped<StockAlmacenRepuestoService>();
 builder.Services.AddScoped<SessionSyncService>();
 builder.Services.AddAuthorizationCore();
 
-// Configurar HttpClient para conectarse al backend
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri("https://gscommerce.net/api/") });
+// URL del API según ambiente:
+// - Development (dotnet run): wwwroot/appsettings.Development.json → localhost
+// - Release publish / producción: wwwroot/appsettings.json → gscommerce.net
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"];
+if (string.IsNullOrWhiteSpace(apiBaseUrl))
+{
+    throw new InvalidOperationException(
+        "Falta 'ApiBaseUrl' en wwwroot/appsettings.json (o appsettings.Development.json).");
+}
+builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(apiBaseUrl) });
+Console.WriteLine($"[GSCommerce.Client] Ambiente: {builder.HostEnvironment.Environment} | API: {apiBaseUrl}");
 
 var host = builder.Build();
 
