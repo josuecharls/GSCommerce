@@ -435,23 +435,21 @@ namespace GSCommerceAPI.Controllers
                             Igv = cabecera.Igv,
                             Total = cabecera.Total,
                             MontoLetras = ConvertirMontoALetras(cabecera.Total, moneda),
-                            Detalles = dto.Detalles.Select(d => new GSCommerceAPI.Models.SUNAT.DTOs.ComprobanteDetalleDTO
-                            {
-                                Item = d.Item,
-                                CodigoItem = d.IdArticulo,
-                                DescripcionItem = d.Descripcion,
-                                UnidadMedida = d.UnidadMedida,
-                                Cantidad = d.Cantidad,
-                                PrecioUnitarioConIGV = d.Precio,
-                                PrecioUnitarioSinIGV = cabecera.IdAlmacen == 1024 ? d.Precio : Math.Round(d.Precio / 1.18m, 2),
-                                IGV = cabecera.IdAlmacen == 1024 ? 0m : Math.Round((d.Precio * d.Cantidad) - (d.Precio * d.Cantidad / 1.18m), 2)
-                            }).ToList()
+                            Detalles = dto.Detalles.Select(d =>
+                                IgvMontoHelper.CrearDetalle(
+                                    d.Item,
+                                    d.IdArticulo,
+                                    d.Descripcion,
+                                    d.UnidadMedida,
+                                    d.Cantidad,
+                                    d.Precio,
+                                    conIgv: cabecera.IdAlmacen != 1024)).ToList()
                         };
 
                         if (cabecera.IdAlmacen == 1024)
                         {
                             comprobanteSunat.Igv = 0m;
-                            comprobanteSunat.SubTotal = Math.Round(comprobanteSunat.Detalles.Sum(d => d.TotalSinIGV), 2);
+                            comprobanteSunat.SubTotal = IgvMontoHelper.Round2(comprobanteSunat.Detalles.Sum(d => d.TotalSinIGV));
                             comprobanteSunat.Total = comprobanteSunat.SubTotal;
                         }
 
@@ -640,24 +638,18 @@ namespace GSCommerceAPI.Controllers
                 _ => "OTROS"
             };
 
-            var detalles = await _context.NotaDeCreditoDetalles
+            var detallesRaw = await _context.NotaDeCreditoDetalles
                 .Where(d => d.IdNc == cab.IdNc)
-                .Select(d => new GSCommerceAPI.Models.SUNAT.DTOs.ComprobanteDetalleDTO
-                {
-                    Item = d.Item,
-                    CodigoItem = d.IdArticulo ?? string.Empty,
-                    DescripcionItem = d.Descripcion,
-                    UnidadMedida = d.UnidadMedida ?? "NIU",
-                    Cantidad = d.Cantidad ?? 0,
-                    PrecioUnitarioConIGV = d.Precio ?? 0m,
-                    PrecioUnitarioSinIGV = cab.IdAlmacen == 1024
-                        ? (d.Precio ?? 0m)
-                        : Math.Round((d.Precio ?? 0m) / 1.18m, 2),
-                    IGV = cab.IdAlmacen == 1024
-                        ? 0m
-                        : Math.Round(((d.Precio ?? 0m) * (d.Cantidad ?? 0)) - ((d.Precio ?? 0m) * (d.Cantidad ?? 0) / 1.18m), 2)
-                })
                 .ToListAsync();
+            var detalles = detallesRaw.Select(d =>
+                IgvMontoHelper.CrearDetalle(
+                    d.Item,
+                    d.IdArticulo ?? string.Empty,
+                    d.Descripcion,
+                    d.UnidadMedida ?? "NIU",
+                    d.Cantidad ?? 0,
+                    d.Precio ?? 0m,
+                    conIgv: cab.IdAlmacen != 1024)).ToList();
 
             if (!detalles.Any())
                 return BadRequest("La nota de crédito no tiene detalle para enviar.");
@@ -700,7 +692,7 @@ namespace GSCommerceAPI.Controllers
             if (cab.IdAlmacen == 1024)
             {
                 comprobanteSunat.Igv = 0m;
-                comprobanteSunat.SubTotal = Math.Round(comprobanteSunat.Detalles.Sum(d => d.TotalSinIGV), 2);
+                comprobanteSunat.SubTotal = IgvMontoHelper.Round2(comprobanteSunat.Detalles.Sum(d => d.TotalSinIGV));
                 comprobanteSunat.Total = comprobanteSunat.SubTotal;
             }
 

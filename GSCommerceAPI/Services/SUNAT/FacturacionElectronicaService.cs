@@ -1,4 +1,5 @@
 using GSCommerceAPI.Data;
+using GSCommerceAPI.Helpers;
 using GSCommerceAPI.Models;
 using GSCommerceAPI.Models.SUNAT.DTOs;
 using Microsoft.EntityFrameworkCore;
@@ -514,6 +515,10 @@ namespace GSCommerceAPI.Services.SUNAT
                 lineTag = "DebitNoteLine";
                 quantityTag = "DebitedQuantity";
             }
+            // Preservar el total del ticket/BD: es el monto que el cliente consulta en SUNAT.
+            decimal totalObjetivo = dto.Total;
+            bool conIgv = dto.Igv > 0m || dto.Detalles.Any(d => d.IGV > 0m);
+
             // -- Manejo de descuentos globales --
             // Eliminamos las líneas de descuento y acumulamos su monto
             // para enviarlo como un descuento global (ID 2005).
@@ -551,33 +556,34 @@ namespace GSCommerceAPI.Services.SUNAT
                 detallesValidos[i].Item = i + 1;
 
             // Calcular total antes de aplicar el descuento
-            decimal totalAntesDescuento = Math.Round(detallesValidos.Sum(d => d.Total), 2);
+            decimal totalAntesDescuento = IgvMontoHelper.Round2(detallesValidos.Sum(d => d.Total));
 
             // Distribuir proporcionalmente el descuento en los precios unitarios
-            var descuentoConIgvOriginal = Math.Round(descuentoBase + descuentoIgv, 2);
+            var descuentoConIgvOriginal = IgvMontoHelper.Round2(descuentoBase + descuentoIgv);
             if (descuentoConIgvOriginal > 0 && totalAntesDescuento > 0)
             {
                 foreach (var det in detallesValidos)
                 {
                     decimal proporcion = det.Total / totalAntesDescuento;
                     decimal dsctoItem = proporcion * descuentoConIgvOriginal;
-                    decimal dsctoUnitario = dsctoItem / det.Cantidad;
-                    decimal nuevoPUConIgv = det.PrecioUnitarioConIGV - dsctoUnitario;
-                    decimal nuevoPUSinIgv = dto.Igv > 0 ? nuevoPUConIgv / 1.18m : nuevoPUConIgv;
-
-                    det.PrecioUnitarioConIGV = Math.Round(nuevoPUConIgv, 5);
-                    det.PrecioUnitarioSinIGV = Math.Round(nuevoPUSinIgv, 5);
-                    det.IGV = dto.Igv > 0 ? Math.Round(det.PrecioUnitarioSinIGV * 0.18m * det.Cantidad, 2) : 0m;
+                    decimal dsctoUnitario = det.Cantidad != 0m ? dsctoItem / det.Cantidad : 0m;
+                    det.PrecioUnitarioConIGV = det.PrecioUnitarioConIGV - dsctoUnitario;
+                    // Recalcular base/IGV desde el total con IGV (evita desfase de céntimos)
+                    IgvMontoHelper.AplicarADetalle(det, conIgv);
                 }
+            }
+            else
+            {
+                // Normalizar cada línea: total con IGV → base + IGV exactos
+                foreach (var det in detallesValidos)
+                    IgvMontoHelper.AplicarADetalle(det, conIgv);
             }
 
             dto.Detalles = detallesValidos;
 
-            // Recalcular totales con los precios ya ajustados
-            dto.SubTotal = Math.Round(dto.Detalles.Sum(d => d.TotalSinIGV), 2);
-            dto.Igv = Math.Round(dto.Detalles.Sum(d => d.IGV), 2);
-            dto.Total = Math.Round(dto.SubTotal + dto.Igv, 2);
-            decimal descuentoConIgv = Math.Round(totalAntesDescuento - dto.Total, 2);
+            // SubTotal/IGV = suma de líneas; Total = monto del ticket/BD (ajuste ≤ 5 céntimos)
+            IgvMontoHelper.AlinearTotalesCabecera(dto, totalObjetivo, conIgv);
+            decimal descuentoConIgv = IgvMontoHelper.Round2(totalAntesDescuento - dto.Total);
 
             sb.AppendLine($"<?xml version={q}1.0{q} encoding={q}ISO-8859-1{q} standalone={q}no{q}?>");
             sb.AppendLine($"<{rootTag} xmlns={q}{rootNs}{q}" +
@@ -797,11 +803,12 @@ namespace GSCommerceAPI.Services.SUNAT
             int lineId = 1;
             foreach (var comp in comprobantes)
             {
-                // Recalcular totales por comprobante para asegurar que
-                // coincidan con la suma de sus detalles.
-                comp.SubTotal = Math.Round(comp.Detalles.Sum(d => d.TotalSinIGV), 2);
-                comp.Igv = Math.Round(comp.Detalles.Sum(d => d.IGV), 2);
-                comp.Total = Math.Round(comp.SubTotal + comp.Igv, 2);
+                // Alinear montos: conservar Total del ticket/BD y bases/IGV coherentes por línea
+                var totalObjetivoResumen = comp.Total;
+                var conIgvResumen = comp.Igv > 0m || comp.Detalles.Any(d => d.IGV > 0m);
+                foreach (var det in comp.Detalles)
+                    IgvMontoHelper.AplicarADetalle(det, conIgvResumen);
+                IgvMontoHelper.AlinearTotalesCabecera(comp, totalObjetivoResumen, conIgvResumen);
 
                 sb.AppendLine("<sac:SummaryDocumentsLine>");
                 var codigoTipoDoc = ObtenerCodigoTipoDocumentoSUNAT(comp.TipoDocumento);

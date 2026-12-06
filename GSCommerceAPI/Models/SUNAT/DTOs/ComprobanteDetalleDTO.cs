@@ -11,8 +11,16 @@
 
         public decimal PrecioUnitarioSinIGV { get; set; }
         public decimal PrecioUnitarioConIGV { get; set; }
-        public decimal TotalSinIGV => Math.Round(Cantidad * PrecioUnitarioSinIGV, 2);
+
+        // Valor de venta de la línea (base imponible). Si no se asigna, se deriva del PU sin IGV.
+        private decimal? _totalSinIgv;
+        public decimal TotalSinIGV
+        {
+            get => _totalSinIgv ?? Math.Round(Cantidad * PrecioUnitarioSinIGV, 2, MidpointRounding.AwayFromZero);
+            set => _totalSinIgv = value;
+        }
+
         public decimal IGV { get; set; }
-        public decimal Total => TotalSinIGV + IGV;
+        public decimal Total => Math.Round(TotalSinIGV + IGV, 2, MidpointRounding.AwayFromZero);
     }
 }

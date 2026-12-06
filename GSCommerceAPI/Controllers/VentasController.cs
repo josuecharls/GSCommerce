@@ -3537,23 +3537,21 @@ namespace GSCommerceAPI.Controllers
                 SubTotal = cab.SubTotal,
                 Igv = cab.Igv,
                 Total = cab.Total,
-                Detalles = cab.ComprobanteDeVentaDetalles.Select(d => new Models.SUNAT.DTOs.ComprobanteDetalleDTO
-                {
-                    Item = d.Item,
-                    CodigoItem = d.IdArticulo,
-                    DescripcionItem = d.Descripcion,
-                    UnidadMedida = d.UnidadMedida,
-                    Cantidad = d.Cantidad,
-                    PrecioUnitarioConIGV = d.Precio,
-                    PrecioUnitarioSinIGV = cab.IdAlmacen == 1024 ? d.Precio : Math.Round(d.Precio / 1.18m, 2),
-                    IGV = cab.IdAlmacen == 1024 ? 0m : Math.Round((d.Precio * d.Cantidad) - (d.Precio * d.Cantidad / 1.18m), 2)
-                }).ToList()
+                Detalles = cab.ComprobanteDeVentaDetalles.Select(d =>
+                    IgvMontoHelper.CrearDetalle(
+                        d.Item,
+                        d.IdArticulo,
+                        d.Descripcion,
+                        d.UnidadMedida,
+                        d.Cantidad,
+                        d.Precio,
+                        conIgv: cab.IdAlmacen != 1024)).ToList()
             };
 
             if (cab.IdAlmacen == 1024)
             {
                 dto.Igv = 0m;
-                dto.SubTotal = Math.Round(dto.Detalles.Sum(d => d.TotalSinIGV), 2);
+                dto.SubTotal = IgvMontoHelper.Round2(dto.Detalles.Sum(d => d.TotalSinIGV));
                 dto.Total = dto.SubTotal;
             }
             // 4) Rutas y nombre SUNAT
@@ -3680,23 +3678,21 @@ namespace GSCommerceAPI.Controllers
                     SubTotal = cab.SubTotal,
                     Igv = cab.Igv,
                     Total = cab.Total,
-                    Detalles = cab.ComprobanteDeVentaDetalles.Select(d => new GSCommerceAPI.Models.SUNAT.DTOs.ComprobanteDetalleDTO
-                    {
-                        Item = d.Item,
-                        CodigoItem = d.IdArticulo,
-                        DescripcionItem = d.Descripcion,
-                        UnidadMedida = d.UnidadMedida,
-                        Cantidad = d.Cantidad,
-                        PrecioUnitarioConIGV = d.Precio,
-                        PrecioUnitarioSinIGV = cab.IdAlmacen == 1024 ? d.Precio : Math.Round(d.Precio / 1.18m, 2),
-                        IGV = cab.IdAlmacen == 1024 ? 0m : Math.Round((d.Precio * d.Cantidad) - (d.Precio * d.Cantidad / 1.18m), 2)
-                    }).ToList()
+                    Detalles = cab.ComprobanteDeVentaDetalles.Select(d =>
+                        IgvMontoHelper.CrearDetalle(
+                            d.Item,
+                            d.IdArticulo,
+                            d.Descripcion,
+                            d.UnidadMedida,
+                            d.Cantidad,
+                            d.Precio,
+                            conIgv: cab.IdAlmacen != 1024)).ToList()
                 };
 
                 if (cab.IdAlmacen == 1024)
                 {
                     dto.Igv = 0m;
-                    dto.SubTotal = Math.Round(dto.Detalles.Sum(d => d.TotalSinIGV), 2);
+                    dto.SubTotal = IgvMontoHelper.Round2(dto.Detalles.Sum(d => d.TotalSinIGV));
                     dto.Total = dto.SubTotal;
                 }
 
@@ -4172,19 +4168,18 @@ namespace GSCommerceAPI.Controllers
             string provincia = dpdParts.Length > 1 ? dpdParts[1].Trim() : string.Empty;
             string departamento = dpdParts.Length > 2 ? dpdParts[2].Trim() : string.Empty;
 
-            var detalles = await _context.ComprobanteDeVentaDetalles
+            var detallesRaw = await _context.ComprobanteDeVentaDetalles
                 .Where(d => d.IdComprobante == cab.IdComprobante)
-                .Select(d => new Models.SUNAT.DTOs.ComprobanteDetalleDTO
-                {
-                    Item = d.Item,
-                    CodigoItem = d.IdArticulo,
-                    DescripcionItem = d.Descripcion,
-                    Cantidad = d.Cantidad,
-                    PrecioUnitarioConIGV = d.Precio,
-                    PrecioUnitarioSinIGV = cab.IdAlmacen == 1024 ? d.Precio : Math.Round(d.Precio / 1.18m, 2),
-                    IGV = cab.IdAlmacen == 1024 ? 0m : Math.Round((d.Precio * d.Cantidad) - (d.Precio * d.Cantidad / 1.18m), 2)
-                })
                 .ToListAsync();
+            var detalles = detallesRaw.Select(d =>
+                IgvMontoHelper.CrearDetalle(
+                    d.Item,
+                    d.IdArticulo,
+                    d.Descripcion,
+                    d.UnidadMedida,
+                    d.Cantidad,
+                    d.Precio,
+                    conIgv: cab.IdAlmacen != 1024)).ToList();
 
             var comprobante = new Models.SUNAT.DTOs.ComprobanteCabeceraDTO
             {
@@ -4216,7 +4211,7 @@ namespace GSCommerceAPI.Controllers
             if (cab.IdAlmacen == 1024)
             {
                 comprobante.Igv = 0m;
-                comprobante.SubTotal = Math.Round(comprobante.Detalles.Sum(d => d.TotalSinIGV), 2);
+                comprobante.SubTotal = IgvMontoHelper.Round2(comprobante.Detalles.Sum(d => d.TotalSinIGV));
                 comprobante.Total = comprobante.SubTotal;
             }
 

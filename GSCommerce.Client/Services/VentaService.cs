@@ -248,38 +248,36 @@ namespace GSCommerce.Client.Services
             string departamento = dpdParts.Length > 2 ? dpdParts[2].Trim() : string.Empty;
 
             var monedaEnvio = "PEN";
-            decimal baseImponible = cabecera.SubTotal;
-            if (baseImponible <= 0m)
-            {
-                var posibleBase = cabecera.Total - cabecera.Igv;
-                if (posibleBase > 0m)
-                    baseImponible = posibleBase;
-            }
-
-            decimal tasaIgv = 0m;
-            if (baseImponible > 0m)
-            {
-                tasaIgv = cabecera.Igv / baseImponible;
-            }
-
-            if (tasaIgv < 0m)
-                tasaIgv = 0m;
-
-            decimal factorIgv = tasaIgv > 0m ? 1m + tasaIgv : 1m;
+            // Usar siempre 18% (no deducir tasa desde montos ya redondeados).
+            // El Total de cabecera (ticket/BD) es la fuente de verdad para SUNAT.
+            const decimal factorIgv = 1.18m;
+            bool conIgv = cabecera.Igv > 0m;
 
             var detallesComprobante = detalles.Select(d =>
             {
-                var precioConIgv = Math.Round(d.PrecioUnitario, 2);
-                var precioSinIgv = tasaIgv > 0m
-                    ? Math.Round(precioConIgv / factorIgv, 2)
-                    : precioConIgv;
-                var totalConIgv = Math.Round(precioConIgv * d.Cantidad, 2);
-                var totalSinIgv = tasaIgv > 0m
-                    ? Math.Round(precioSinIgv * d.Cantidad, 2)
-                    : totalConIgv;
-                var igvDetalle = tasaIgv > 0m
-                    ? Math.Round(totalConIgv - totalSinIgv, 2)
-                    : 0m;
+                var precioConIgv = Math.Round(d.PrecioUnitario, 2, MidpointRounding.AwayFromZero);
+                var totalConIgv = Math.Round(precioConIgv * d.Cantidad, 2, MidpointRounding.AwayFromZero);
+
+                if (!conIgv)
+                {
+                    return new ComprobanteDetalleDTO
+                    {
+                        Item = d.Item,
+                        CodigoItem = d.CodigoItem,
+                        DescripcionItem = d.DescripcionItem,
+                        Cantidad = d.Cantidad,
+                        PrecioUnitarioConIGV = precioConIgv,
+                        PrecioUnitarioSinIGV = precioConIgv,
+                        TotalSinIGV = totalConIgv,
+                        IGV = 0m,
+                    };
+                }
+
+                var totalSinIgv = Math.Round(totalConIgv / factorIgv, 2, MidpointRounding.AwayFromZero);
+                var igvDetalle = totalConIgv - totalSinIgv; // base + IGV = total exacto
+                var precioSinIgv = d.Cantidad != 0m
+                    ? Math.Round(totalSinIgv / d.Cantidad, 2, MidpointRounding.AwayFromZero)
+                    : Math.Round(precioConIgv / factorIgv, 2, MidpointRounding.AwayFromZero);
 
                 return new ComprobanteDetalleDTO
                 {
@@ -289,26 +287,15 @@ namespace GSCommerce.Client.Services
                     Cantidad = d.Cantidad,
                     PrecioUnitarioConIGV = precioConIgv,
                     PrecioUnitarioSinIGV = precioSinIgv,
+                    TotalSinIGV = totalSinIgv,
                     IGV = igvDetalle,
                 };
             }).ToList();
 
-            var subtotalDetalles = Math.Round(detallesComprobante.Sum(det => det.TotalSinIGV), 2);
-            var igvDetalles = Math.Round(detallesComprobante.Sum(det => det.IGV), 2);
-            var totalDetalles = Math.Round(detallesComprobante.Sum(det => det.Total), 2);
-
-            var subtotalCabecera = Math.Round(cabecera.SubTotal, 2);
-            var igvCabecera = Math.Round(cabecera.Igv, 2);
-            var totalCabecera = Math.Round(cabecera.Total, 2);
-
-            if (Math.Abs(subtotalCabecera - subtotalDetalles) > 0.01m)
-                subtotalCabecera = subtotalDetalles;
-
-            if (Math.Abs(igvCabecera - igvDetalles) > 0.01m)
-                igvCabecera = igvDetalles;
-
-            if (Math.Abs(totalCabecera - totalDetalles) > 0.01m)
-                totalCabecera = totalDetalles;
+            // Conservar montos de cabecera (lo impreso / guardado); el API alinea el XML.
+            var subtotalCabecera = Math.Round(cabecera.SubTotal, 2, MidpointRounding.AwayFromZero);
+            var igvCabecera = Math.Round(cabecera.Igv, 2, MidpointRounding.AwayFromZero);
+            var totalCabecera = Math.Round(cabecera.Total, 2, MidpointRounding.AwayFromZero);
 
             var comprobante = new ComprobanteCabeceraDTO
             {
