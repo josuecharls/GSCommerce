@@ -19,5 +19,8 @@
     <Folder Include="Services\SUNAT\" />
     <Folder Include="wwwroot\imagen\" />
   </ItemGroup>
-	
+
+  <Target Name="StampGsVersion" AfterTargets="Publish">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\stamp-version.ps1&quot; -PublishDir &quot;$([System.IO.Path]::GetFullPath('$(PublishDir)'))&quot;" />
+  </Target>
 </Project>

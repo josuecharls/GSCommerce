@@ -1,6 +1,6 @@
 .dashboard {
     padding: 0 2px 28px;
-    background: linear-gradient(180deg, #eef4fb 0%, #f6f9fc 260px, #f6f9fc 100%);
+    background: linear-gradient(180deg, var(--gs-dash-bg-from, #eef4fb) 0%, var(--gs-dash-bg-to, #f6f9fc) 260px, var(--gs-dash-bg-to, #f6f9fc) 100%);
     margin: -16px -12px 0;
     padding: 16px 16px 32px;
     min-height: 100%;
@@ -12,11 +12,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    background: linear-gradient(120deg, rgb(5, 39, 103) 0%, #2a1350 55%, #3a0647 100%);
+    background: linear-gradient(120deg, var(--gs-sidebar-from, rgb(5, 39, 103)) 0%, var(--gs-sidebar-mid, #2a1350) 55%, var(--gs-sidebar-to, #3a0647) 100%);
     color: #fff;
     border-radius: 18px;
     padding: 20px 26px;
-    box-shadow: 0 10px 30px rgba(5, 39, 103, 0.28);
+    box-shadow: 0 10px 30px var(--gs-dash-shadow, rgba(5, 39, 103, 0.28));
 }
 
 .dash-hero-left {
@@ -55,6 +55,15 @@
     font-size: 0.85rem;
     font-weight: 600;
     white-space: nowrap;
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.dash-hero-right {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
 }
 
 /* ---------- Loading ---------- */
@@ -281,5 +290,56 @@
 @media (max-width: 900px) {
     .charts-row {
         grid-template-columns: 1fr;
+    }
+}
+
+/* Móvil: fecha dentro del hero sin desbordar */
+@media (max-width: 1078px) {
+    .dashboard {
+        margin: -12px -8px 0;
+        padding: 12px 12px 28px;
+    }
+
+    .dash-hero {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 16px;
+    }
+
+    .dash-hero-left {
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .dash-hero-icon {
+        width: 44px;
+        height: 44px;
+        font-size: 1.25rem;
+        flex-shrink: 0;
+    }
+
+    .dash-hero h1 {
+        font-size: 1.25rem;
+    }
+
+    .dash-hero-sub {
+        font-size: 0.82rem;
+        word-break: break-word;
+    }
+
+    .dash-hero-right {
+        width: 100%;
+    }
+
+    .dash-badge {
+        display: block;
+        width: 100%;
+        text-align: center;
+        white-space: normal;
+        line-height: 1.3;
+        padding: 8px 12px;
+        font-size: 0.8rem;
+        overflow-wrap: anywhere;
     }
 }

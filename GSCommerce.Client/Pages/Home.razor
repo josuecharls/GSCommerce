@@ -273,34 +273,43 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var idUsuario = await AuthService.GetUserId();
-        if (ContadorCentralHelper.EsContadorCentral(idUsuario))
+        try
         {
-            Navigation.NavigateTo("/ventas", replace: true);
-            return;
+            var idUsuario = await AuthService.GetUserId();
+            if (ContadorCentralHelper.EsContadorCentral(idUsuario))
+            {
+                Navigation.NavigateTo("/ventas", replace: true);
+                return;
+            }
+
+            personalName = await AuthService.GetNombrePersonal();
+            var cargo = await AuthService.GetUserCargo();
+            esAdmin = string.Equals(cargo, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase);
+            idAlmacenUsuario = await AuthService.GetUserAlmacenId();
+
+            var fechaAyer = DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
+            var fechaAnteayer = DateOnly.FromDateTime(DateTime.Today.AddDays(-2));
+            fechaResumen = fechaAyer.ToString("dd/MM/yyyy");
+
+            if (esAdmin)
+            {
+                ventasPorAlmacen = await VentaService.ObtenerVentasPorAlmacenDiaAsync(fechaAyer);
+                var ventasAnteayer = await VentaService.ObtenerVentasPorAlmacenDiaAsync(fechaAnteayer);
+                CalcularKpisAdmin(ventasAnteayer);
+            }
+            else
+            {
+                await CalcularKpisCajeroAsync(fechaAyer, fechaAnteayer);
+            }
         }
-
-        personalName = await AuthService.GetNombrePersonal();
-        var cargo = await AuthService.GetUserCargo();
-        esAdmin = string.Equals(cargo, "ADMINISTRADOR", StringComparison.OrdinalIgnoreCase);
-        idAlmacenUsuario = await AuthService.GetUserAlmacenId();
-
-        var fechaAyer = DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
-        var fechaAnteayer = DateOnly.FromDateTime(DateTime.Today.AddDays(-2));
-        fechaResumen = fechaAyer.ToString("dd/MM/yyyy");
-
-        if (esAdmin)
+        catch (Exception ex)
         {
-            ventasPorAlmacen = await VentaService.ObtenerVentasPorAlmacenDiaAsync(fechaAyer);
-            var ventasAnteayer = await VentaService.ObtenerVentasPorAlmacenDiaAsync(fechaAnteayer);
-            CalcularKpisAdmin(ventasAnteayer);
+            Console.WriteLine($"[Dashboard] Error al cargar resumen: {ex.Message}");
         }
-        else
+        finally
         {
-            await CalcularKpisCajeroAsync(fechaAyer, fechaAnteayer);
+            cargando = false;
         }
-
-        cargando = false;
     }
 
     private void CalcularKpisAdmin(List<VentaDiariaAlmacenDTO> anteayer)

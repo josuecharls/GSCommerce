@@ -6,11 +6,15 @@
 @inject IJSRuntime JS
 
 <div class="top-row navbar navbar-dark">
-    <div class="d-flex align-items-center ms-4">
-        <img src="/imagen/LogoGSC.png" alt="GSCommerce Logo" style="width: 60px;height: 60px;margin-right: 10px;justify-items: center;">
+    <div class="navbar-brand-wrap">
+        <img src="/imagen/LogoGSC.png"
+             alt="GSCommerce Logo"
+             width="44"
+             height="44"
+             style="width:44px;height:44px;object-fit:contain;flex-shrink:0;" />
         <a class="navbar-brand" href="/">GSCommerce</a>
     </div>
-    <button title="Navigation menu" class="navbar-toggler msd-4 order-md-2 order-1" @onclick="ToggleNavMenu">
+    <button type="button" title="Menú de navegación" class="navbar-toggler" @onclick="ToggleNavMenu" @onclick:stopPropagation="true">
         <span class="navbar-toggler-icon"></span>
     </button>
 </div>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 90" fill="none">
+  <path d="M0 18c80 28 160 34 240 18s160-34 240-16 160 36 240 18 160-34 240-16 160 28 240 14" stroke="#3a2418" stroke-width="2"/>
+  <g fill="#ffd36a">
+    <circle cx="40" cy="28" r="5"/><circle cx="90" cy="40" r="5"/><circle cx="140" cy="42" r="5"/>
+    <circle cx="190" cy="36" r="5"/><circle cx="240" cy="30" r="5"/><circle cx="290" cy="24" r="5"/>
+    <circle cx="340" cy="22" r="5"/><circle cx="390" cy="28" r="5"/><circle cx="440" cy="36" r="5"/>
+    <circle cx="490" cy="42" r="5"/><circle cx="540" cy="42" r="5"/><circle cx="590" cy="36" r="5"/>
+    <circle cx="640" cy="28" r="5"/><circle cx="690" cy="24" r="5"/><circle cx="740" cy="26" r="5"/>
+    <circle cx="790" cy="34" r="5"/><circle cx="840" cy="40" r="5"/><circle cx="890" cy="40" r="5"/>
+    <circle cx="940" cy="34" r="5"/><circle cx="990" cy="28" r="5"/><circle cx="1040" cy="26" r="5"/>
+    <circle cx="1090" cy="30" r="5"/><circle cx="1140" cy="34" r="5"/>
+  </g>
+  <g fill="#fff1b8" opacity=".9">
+    <circle cx="40" cy="28" r="2"/><circle cx="140" cy="42" r="2"/><circle cx="240" cy="30" r="2"/>
+    <circle cx="340" cy="22" r="2"/><circle cx="440" cy="36" r="2"/><circle cx="540" cy="42" r="2"/>
+    <circle cx="640" cy="28" r="2"/><circle cx="740" cy="26" r="2"/><circle cx="840" cy="40" r="2"/>
+    <circle cx="940" cy="34" r="2"/><circle cx="1040" cy="26" r="2"/><circle cx="1140" cy="34" r="2"/>
+  </g>
+</svg>

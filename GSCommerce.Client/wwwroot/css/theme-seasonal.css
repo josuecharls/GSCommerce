@@ -1,0 +1,639 @@
+/* Colores originales (resto del año). No se eliminan: los temas solo los sobrescriben. */
+:root,
+html[data-theme="default"] {
+    --gs-sidebar-from: rgb(5, 39, 103);
+    --gs-sidebar-to: #3a0647;
+    --gs-sidebar-mid: #2a1350;
+    --gs-sidebar-header: rgb(5, 39, 103);
+    --gs-login-from: #141E30;
+    --gs-login-to: #243B55;
+    --gs-login-btn-from: #4fc3f7;
+    --gs-login-btn-to: #1e88e5;
+    --gs-login-focus: #4fc3f7;
+    --gs-primary: #1b6ec2;
+    --gs-primary-border: #1861ac;
+    --gs-accent: #0d6efd;
+    --gs-dash-bg-from: #eef4fb;
+    --gs-dash-bg-to: #f6f9fc;
+    --gs-dash-shadow: rgba(5, 39, 103, 0.28);
+}
+
+/* 10 al 26 de diciembre */
+html[data-theme="navidad"] {
+    --gs-sidebar-from: #0f7a3a;
+    --gs-sidebar-to: #b91c1c;
+    --gs-sidebar-mid: #9f1239;
+    --gs-sidebar-header: #0f7a3a;
+    --gs-login-from: #4a0d16;
+    --gs-login-to: #7a1422;
+    --gs-login-btn-from: #1f9d4a;
+    --gs-login-btn-to: #157a38;
+    --gs-login-focus: #f5d76e;
+    /* Botones de operación: verde navideño, no rojo (el rojo se lee como alerta) */
+    --gs-primary: #15803d;
+    --gs-primary-border: #166534;
+    --gs-accent: #15803d;
+    --gs-dash-bg-from: #eef8f0;
+    --gs-dash-bg-to: #fff5f5;
+    --gs-dash-shadow: rgba(196, 30, 58, 0.28);
+    --bs-primary: #15803d;
+    --bs-primary-rgb: 21, 128, 61;
+}
+
+html[data-theme="navidad"] .login-container {
+    position: relative;
+    overflow: hidden;
+    padding: 28px 20px 36px;
+    background:
+        radial-gradient(circle at 50% 18%, rgba(255, 214, 170, 0.16), transparent 34%),
+        linear-gradient(180deg, #5c101c 0%, #7a1422 46%, #4a0d16 100%) !important;
+}
+
+html[data-theme="navidad"] .navidad-escena {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+html[data-theme="navidad"] .navidad-rama {
+    position: absolute;
+    top: -8px;
+    width: 210px;
+    z-index: 3;
+}
+
+html[data-theme="navidad"] .navidad-rama-izq {
+    left: -18px;
+}
+
+html[data-theme="navidad"] .navidad-rama-der {
+    right: -18px;
+    transform: scaleX(-1);
+}
+
+html[data-theme="navidad"] .navidad-luces {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    width: 100%;
+    height: 78px;
+    z-index: 2;
+}
+
+html[data-theme="navidad"] .navidad-muneco,
+html[data-theme="navidad"] .navidad-arbol {
+    position: absolute;
+    bottom: 18px;
+    z-index: 2;
+}
+
+html[data-theme="navidad"] .navidad-muneco {
+    left: 2vw;
+    width: min(240px, 22vw);
+}
+
+html[data-theme="navidad"] .navidad-arbol {
+    right: 1.5vw;
+    width: min(270px, 24vw);
+}
+
+html[data-theme="navidad"] .navidad-suelo {
+    position: absolute;
+    left: -8%;
+    right: -8%;
+    bottom: -40px;
+    height: 150px;
+    z-index: 1;
+    background:
+        radial-gradient(ellipse at 18% 40%, #f4f8fc 0 42%, transparent 43%),
+        radial-gradient(ellipse at 50% 70%, #e7f0f8 0 48%, transparent 49%),
+        radial-gradient(ellipse at 84% 36%, #f7fbff 0 44%, transparent 45%),
+        linear-gradient(180deg, transparent, #d9e7f2 70%);
+}
+
+html[data-theme="navidad"] .navidad-nieve span {
+    position: absolute;
+    top: -12px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+    animation-name: navidadCaer;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+}
+
+@keyframes navidadCaer {
+    from { transform: translate3d(0, -8vh, 0); opacity: 0.95; }
+    to { transform: translate3d(12px, 108vh, 0); opacity: 0.25; }
+}
+
+html[data-theme="navidad"] .login-card {
+    background: rgba(92, 16, 28, 0.62) !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38) !important;
+    backdrop-filter: blur(14px);
+    overflow: visible;
+}
+
+html[data-theme="navidad"] .login-card::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: -24px;
+    height: 40px;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 12% 58%, #ffffff 0 11px, transparent 12px),
+        radial-gradient(circle at 28% 46%, #f7fbff 0 14px, transparent 15px),
+        radial-gradient(circle at 48% 56%, #ffffff 0 12px, transparent 13px),
+        radial-gradient(circle at 68% 44%, #f4f8fc 0 15px, transparent 16px),
+        radial-gradient(circle at 86% 54%, #ffffff 0 12px, transparent 13px);
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.12));
+}
+
+html[data-theme="navidad"] .login-header .login-logo-wrap img.navidad-gorro {
+    display: block;
+    position: absolute;
+    width: 58px;
+    top: -22px;
+    right: -18px;
+    margin: 0;
+    transform: rotate(16deg);
+    pointer-events: none;
+}
+
+html[data-theme="navidad"] .login-header h1 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+html[data-theme="navidad"] .login-header h1 img.navidad-acebo {
+    display: inline-block;
+    width: 36px;
+    height: 28px;
+    margin: 0;
+    object-fit: contain;
+}
+
+html[data-theme="navidad"] .btn-login {
+    position: relative;
+    margin-top: 16px;
+    overflow: visible;
+    background: linear-gradient(180deg, #22a352, #157a38) !important;
+    border: 0;
+    font-weight: 700;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.22);
+}
+
+html[data-theme="navidad"] .btn-login::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: -16px;
+    height: 28px;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 16% 55%, #ffffff 0 8px, transparent 9px),
+        radial-gradient(circle at 38% 42%, #f7fbff 0 9px, transparent 10px),
+        radial-gradient(circle at 62% 52%, #ffffff 0 8px, transparent 9px),
+        radial-gradient(circle at 84% 44%, #f4f8fc 0 9px, transparent 10px);
+}
+
+html[data-theme="navidad"] .btn-login:hover {
+    background: linear-gradient(180deg, #28b45c, #166534) !important;
+    color: #ffffff;
+}
+
+html[data-theme="navidad"] .btn-tema-temporada-flotante {
+    background: #146c36;
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+}
+
+@media (max-width: 980px) {
+    html[data-theme="navidad"] .navidad-muneco,
+    html[data-theme="navidad"] .navidad-arbol {
+        display: none;
+    }
+
+    html[data-theme="navidad"] .navidad-rama {
+        width: 140px;
+    }
+
+    html[data-theme="navidad"] .login-header h1 {
+        font-size: 1.15rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="navidad"] .navidad-nieve span {
+        animation: none;
+        opacity: 0.7;
+    }
+}
+
+html[data-theme="anio-nuevo"] .login-container {
+    position: relative;
+    overflow: hidden;
+    padding: 28px 20px 36px;
+    background:
+        radial-gradient(circle at 50% 20%, rgba(90, 130, 190, 0.22), transparent 36%),
+        linear-gradient(180deg, #071833 0%, #0b2748 48%, #081a33 100%) !important;
+}
+
+html[data-theme="anio-nuevo"] .anio-escena {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+html[data-theme="anio-nuevo"] .anio-luces {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    width: 100%;
+    height: 78px;
+    z-index: 2;
+}
+
+html[data-theme="anio-nuevo"] .anio-fuegos {
+    position: absolute;
+    top: 28px;
+    width: min(180px, 16vw);
+    z-index: 2;
+    filter: drop-shadow(0 0 8px rgba(246, 213, 106, 0.55));
+}
+
+html[data-theme="anio-nuevo"] .anio-fuegos-izq { left: 3vw; }
+html[data-theme="anio-nuevo"] .anio-fuegos-der { right: 3vw; }
+
+html[data-theme="anio-nuevo"] .anio-brindis {
+    position: absolute;
+    left: 2vw;
+    bottom: 28px;
+    width: min(250px, 22vw);
+    z-index: 2;
+}
+
+html[data-theme="anio-nuevo"] .anio-saludo {
+    position: absolute;
+    right: 4vw;
+    top: 34%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    color: #f6d56a;
+    font-family: "Segoe Script", "Brush Script MT", cursive;
+    font-size: clamp(2rem, 3.4vw, 3.4rem);
+    line-height: 0.9;
+    text-shadow: 0 0 16px rgba(246, 213, 106, 0.35);
+    transform: rotate(-8deg);
+}
+
+html[data-theme="anio-nuevo"] .anio-cinta {
+    position: absolute;
+    right: 2vw;
+    bottom: 36px;
+    width: min(180px, 16vw);
+    z-index: 2;
+}
+
+html[data-theme="anio-nuevo"] .anio-suelo {
+    position: absolute;
+    left: -8%;
+    right: -8%;
+    bottom: -46px;
+    height: 150px;
+    z-index: 1;
+    background:
+        radial-gradient(ellipse at 20% 42%, #f7fbff 0 42%, transparent 43%),
+        radial-gradient(ellipse at 52% 72%, #e7f0f8 0 48%, transparent 49%),
+        radial-gradient(ellipse at 84% 38%, #ffffff 0 44%, transparent 45%),
+        linear-gradient(180deg, transparent, #d5e4f2 72%);
+}
+
+html[data-theme="anio-nuevo"] .anio-destellos span {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #ffe7a3;
+    box-shadow: 0 0 8px rgba(255, 220, 130, 0.9);
+    animation: anioBrillo 2.8s ease-in-out infinite;
+}
+
+@keyframes anioBrillo {
+    0%, 100% { opacity: 0.25; transform: scale(0.7); }
+    50% { opacity: 1; transform: scale(1.25); }
+}
+
+html[data-theme="anio-nuevo"] .login-card {
+    background: rgba(10, 28, 54, 0.72) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38) !important;
+    backdrop-filter: blur(14px);
+}
+
+html[data-theme="anio-nuevo"] .btn-login {
+    background: linear-gradient(180deg, #f0c94a, #d4a017) !important;
+    color: #ffffff !important;
+    font-weight: 700;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.22);
+}
+
+html[data-theme="anio-nuevo"] .btn-login:hover {
+    background: linear-gradient(180deg, #f6d56a, #c49212) !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="anio-nuevo"] .btn-tema-temporada-flotante {
+    background: #12345c;
+    border-color: rgba(246, 213, 106, 0.45);
+    color: #f6d56a;
+}
+
+@media (max-width: 980px) {
+    html[data-theme="anio-nuevo"] .anio-brindis,
+    html[data-theme="anio-nuevo"] .anio-cinta,
+    html[data-theme="anio-nuevo"] .anio-saludo,
+    html[data-theme="anio-nuevo"] .anio-fuegos {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="anio-nuevo"] .anio-destellos span {
+        animation: none;
+        opacity: 0.7;
+    }
+}
+
+/* 27 de diciembre al 1 de enero */
+html[data-theme="anio-nuevo"] {
+    --gs-sidebar-from: #111827;
+    --gs-sidebar-to: #3f2e0a;
+    --gs-sidebar-mid: #1f2937;
+    --gs-sidebar-header: #111827;
+    --gs-login-from: #0b1026;
+    --gs-login-to: #1a1440;
+    --gs-login-btn-from: #f5d76e;
+    --gs-login-btn-to: #c9a227;
+    --gs-login-focus: #f5d76e;
+    --gs-primary: #b8860b;
+    --gs-primary-border: #8a6a08;
+    --gs-accent: #d4af37;
+    --gs-dash-bg-from: #f4f5f8;
+    --gs-dash-bg-to: #f7f4ea;
+    --gs-dash-shadow: rgba(17, 24, 39, 0.28);
+}
+
+/* 20 al 29 de julio */
+html[data-theme="fiestas-patrias"] {
+    --gs-sidebar-from: #9f1239;
+    --gs-sidebar-to: #7f1d1d;
+    --gs-sidebar-mid: #881337;
+    --gs-sidebar-header: #9f1239;
+    --gs-login-from: #7f1d1d;
+    --gs-login-to: #ffffff;
+    --gs-login-btn-from: #ef4444;
+    --gs-login-btn-to: #b91c1c;
+    --gs-login-focus: #fecaca;
+    --gs-primary: #dc2626;
+    --gs-primary-border: #b91c1c;
+    --gs-accent: #dc2626;
+    --gs-dash-bg-from: #fff5f5;
+    --gs-dash-bg-to: #ffffff;
+    --gs-dash-shadow: rgba(185, 28, 28, 0.25);
+}
+
+html[data-theme="fiestas-patrias"] .login-container {
+    position: relative;
+    overflow: hidden;
+    padding: 28px 20px 36px;
+    background:
+        radial-gradient(circle at 18% 62%, rgba(255, 196, 170, 0.22), transparent 28%),
+        linear-gradient(180deg, #8f1020 0%, #b01428 46%, #7a0e1c 100%) !important;
+}
+
+html[data-theme="fiestas-patrias"] .patrias-escena {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+html[data-theme="fiestas-patrias"] .patrias-tela {
+    position: absolute;
+    top: -30px;
+    width: 280px;
+    height: 180px;
+    z-index: 2;
+    background:
+        linear-gradient(90deg, #d91023 0 33%, #ffffff 33% 66%, #d91023 66% 100%);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22);
+}
+
+html[data-theme="fiestas-patrias"] .patrias-tela-izq {
+    left: -40px;
+    border-radius: 0 0 80px 20px;
+    transform: rotate(-18deg);
+}
+
+html[data-theme="fiestas-patrias"] .patrias-tela-der {
+    right: -40px;
+    border-radius: 0 0 20px 80px;
+    transform: rotate(18deg);
+}
+
+html[data-theme="fiestas-patrias"] .patrias-escarapela {
+    position: absolute;
+    top: 18px;
+    width: 78px;
+    z-index: 3;
+}
+
+html[data-theme="fiestas-patrias"] .patrias-escarapela-izq { left: 7vw; }
+html[data-theme="fiestas-patrias"] .patrias-escarapela-der { right: 7vw; }
+
+html[data-theme="fiestas-patrias"] .patrias-catedral {
+    position: absolute;
+    left: 1.5vw;
+    bottom: 28px;
+    width: min(280px, 24vw);
+    z-index: 2;
+    filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.25));
+}
+
+html[data-theme="fiestas-patrias"] .patrias-saludo {
+    position: absolute;
+    right: 4vw;
+    top: 28%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    color: #ffffff;
+    font-family: "Segoe Script", "Brush Script MT", cursive;
+    font-size: clamp(2rem, 3.3vw, 3.3rem);
+    line-height: 0.92;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    transform: rotate(-8deg);
+}
+
+html[data-theme="fiestas-patrias"] .patrias-saludo::after {
+    content: "";
+    width: 72%;
+    height: 4px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: #ff4d5a;
+}
+
+html[data-theme="fiestas-patrias"] .patrias-machu {
+    position: absolute;
+    right: 3vw;
+    bottom: 78px;
+    width: min(240px, 20vw);
+    z-index: 2;
+    opacity: 0.9;
+}
+
+html[data-theme="fiestas-patrias"] .patrias-cinta {
+    position: absolute;
+    bottom: -8px;
+    width: 46vw;
+    height: 78px;
+    z-index: 2;
+}
+
+html[data-theme="fiestas-patrias"] .patrias-cinta-izq { left: -4vw; }
+html[data-theme="fiestas-patrias"] .patrias-cinta-der { right: -4vw; transform: scaleX(-1); }
+
+html[data-theme="fiestas-patrias"] .login-card {
+    background: rgba(122, 16, 32, 0.62) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32) !important;
+    backdrop-filter: blur(14px);
+}
+
+html[data-theme="fiestas-patrias"] .login-header h1 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+html[data-theme="fiestas-patrias"] .login-header h1 img.patrias-banderita {
+    display: inline-block;
+    width: 28px;
+    height: 18px;
+    margin: 0;
+    border-radius: 2px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="fiestas-patrias"] .btn-login {
+    background: linear-gradient(180deg, #e11d2e, #b01020) !important;
+    color: #ffffff !important;
+    font-weight: 700;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.22);
+}
+
+html[data-theme="fiestas-patrias"] .btn-login:hover {
+    background: linear-gradient(180deg, #ef3342, #9f1020) !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="fiestas-patrias"] .btn-tema-temporada-flotante {
+    background: #8f1020;
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+}
+
+@media (max-width: 980px) {
+    html[data-theme="fiestas-patrias"] .patrias-catedral,
+    html[data-theme="fiestas-patrias"] .patrias-machu,
+    html[data-theme="fiestas-patrias"] .patrias-saludo {
+        display: none;
+    }
+
+    html[data-theme="fiestas-patrias"] .patrias-tela {
+        width: 180px;
+        height: 120px;
+    }
+
+    html[data-theme="fiestas-patrias"] .patrias-escarapela {
+        width: 56px;
+    }
+}
+
+.btn-tema-temporada {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.btn-tema-temporada:hover,
+.btn-tema-temporada:focus {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    outline: none;
+}
+
+.btn-tema-temporada-flotante {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 30;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.btn-tema-temporada-compacto {
+    margin-right: 0.45rem;
+    border-color: #cfd6df;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.btn-tema-temporada-compacto:hover,
+.btn-tema-temporada-compacto:focus {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+@media (max-width: 1078px) {
+    .btn-tema-temporada-compacto {
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: 0;
+        margin-right: 0.35rem;
+    }
+
+    .btn-tema-temporada-compacto .btn-tema-temporada-label {
+        display: none;
+    }
+}

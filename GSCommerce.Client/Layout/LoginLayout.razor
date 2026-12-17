@@ -1,9 +1,68 @@
 ﻿@inherits LayoutComponentBase
+@using GSCommerce.Client.Components
 
 <div class="login-container">
+    <div class="navidad-escena" aria-hidden="true">
+        <img class="navidad-rama navidad-rama-izq" src="img/navidad/rama.svg" alt="" />
+        <img class="navidad-rama navidad-rama-der" src="img/navidad/rama.svg" alt="" />
+        <img class="navidad-luces" src="img/navidad/luces.svg" alt="" />
+        <img class="navidad-muneco" src="img/navidad/muneco.svg" alt="" />
+        <img class="navidad-arbol" src="img/navidad/arbol.svg" alt="" />
+        <div class="navidad-suelo"></div>
+        <div class="navidad-nieve">
+            @for (var i = 0; i < 42; i++)
+            {
+                var left = (i * 47) % 100;
+                var delay = (i % 12) * 0.4;
+                var dur = 8 + (i % 7);
+                var size = 2 + (i % 4);
+                <span style="left:@(left)%;width:@(size)px;height:@(size)px;animation-duration:@(dur)s;animation-delay:-@(delay.ToString(System.Globalization.CultureInfo.InvariantCulture))s;"></span>
+            }
+        </div>
+    </div>
+
+    <div class="anio-escena" aria-hidden="true">
+        <img class="anio-luces" src="img/navidad/luces.svg" alt="" />
+        <img class="anio-fuegos anio-fuegos-izq" src="img/anio-nuevo/fuegos.svg" alt="" />
+        <img class="anio-fuegos anio-fuegos-der" src="img/anio-nuevo/fuegos.svg" alt="" />
+        <img class="anio-brindis" src="img/anio-nuevo/brindis.svg" alt="" />
+        <div class="anio-saludo">
+            <span>¡Feliz</span>
+            <span>Año Nuevo!</span>
+        </div>
+        <img class="anio-cinta" src="img/anio-nuevo/cinta.svg" alt="" />
+        <div class="anio-suelo"></div>
+        <div class="anio-destellos">
+            @for (var i = 0; i < 28; i++)
+            {
+                var left = (i * 37) % 100;
+                var top = (i * 53) % 78;
+                var delay = (i % 8) * 0.35;
+                <span style="left:@(left)%;top:@(top)%;animation-delay:-@(delay.ToString(System.Globalization.CultureInfo.InvariantCulture))s;"></span>
+            }
+        </div>
+    </div>
+
+    <div class="patrias-escena" aria-hidden="true">
+        <div class="patrias-tela patrias-tela-izq"></div>
+        <div class="patrias-tela patrias-tela-der"></div>
+        <img class="patrias-escarapela patrias-escarapela-izq" src="img/fiestas-patrias/escarapela.svg" alt="" />
+        <img class="patrias-escarapela patrias-escarapela-der" src="img/fiestas-patrias/escarapela.svg" alt="" />
+        <img class="patrias-catedral" src="img/fiestas-patrias/catedral.svg" alt="" />
+        <div class="patrias-saludo">
+            <span>¡Felices</span>
+            <span>Fiestas</span>
+            <span>Patrias!</span>
+        </div>
+        <img class="patrias-machu" src="img/fiestas-patrias/machu-picchu.svg" alt="" />
+        <img class="patrias-cinta patrias-cinta-izq" src="img/fiestas-patrias/cinta.svg" alt="" />
+        <img class="patrias-cinta patrias-cinta-der" src="img/fiestas-patrias/cinta.svg" alt="" />
+    </div>
+
     <div class="login-card">
         @Body
     </div>
+    <TemaTemporadaToggle Flotante="true" />
 </div>
 
 <style>
@@ -12,8 +71,9 @@
         justify-content: center;
         align-items: center;
         min-height: 100vh;
-        background: linear-gradient(135deg, #141E30, #243B55); /* Azul oscuro moderno */
+        background: linear-gradient(135deg, var(--gs-login-from, #141E30), var(--gs-login-to, #243B55));
         padding: 20px;
+        position: relative;
     }
 
     .login-card {
@@ -27,6 +87,14 @@
         padding: 40px;
         animation: fadeIn 0.5s ease-in-out;
         border: 1px solid rgba(255, 255, 255, 0.2);
+        position: relative;
+        z-index: 2;
+    }
+
+    .navidad-escena,
+    .anio-escena,
+    .patrias-escena {
+        display: none;
     }
 
     @@keyframes fadeIn {

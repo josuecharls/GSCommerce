@@ -1,4 +1,5 @@
 @page "/reportes/ventas-familias"
+@using GSCommerce.Client.Components
 @using GSCommerce.Client.Models
 @using GSCommerce.Client.Models.DTOs.Reportes
 @using GSCommerce.Client.Services
@@ -9,16 +10,7 @@
 @inject AuthService AuthService
 
 <div class="container-fluid py-4">
-    <div class="row mb-3">
-        <div class="col-12 d-flex align-items-center mb-3">
-            <button class="btn btn-outline-secondary me-3" @onclick="Volver">
-                <i class="bi bi-arrow-left"></i> Volver a Reportes
-            </button>
-            <h2 class="mb-0 text-primary">
-                <i class="bi bi-tags-fill me-2"></i> Reporte Ventas por Familia / Marca
-            </h2>
-        </div>
-    </div>
+    <ReportsBreadcrumb Title="Ventas por Familia / Marca" />
 
     <!-- Filtros -->
     <div class="card shadow-sm mb-4">
@@ -284,8 +276,4 @@
         };
     }
 
-    private void Volver()
-    {
-        Navigation.NavigateTo("/reportes");
-    }
 }

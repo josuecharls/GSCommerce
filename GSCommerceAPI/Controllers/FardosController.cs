@@ -16,6 +16,7 @@ namespace GSCommerceAPI.Controllers;
 public class FardosController : ControllerBase
 {
     private const int IdUsuarioSistemas = 4033;
+    private const int IdUsuarioFardosExtra = 4023;
     private readonly SyscharlesContext _context;
 
     public FardosController(SyscharlesContext context)
@@ -26,7 +27,8 @@ public class FardosController : ControllerBase
     private int? UserId =>
         int.TryParse(User.FindFirst("userId")?.Value, out var id) ? id : null;
 
-    private bool EsUsuarioAutorizado => UserId == IdUsuarioSistemas;
+    private bool EsUsuarioAutorizado =>
+        User.IsInRole("ALMACEN") || UserId == IdUsuarioFardosExtra || UserId == IdUsuarioSistemas;
 
     /// <summary>
     /// Normaliza código escaneado: quita sufijo de variante (051213-4 → 051213) y pad a 6.
@@ -210,8 +212,25 @@ public class FardosController : ControllerBase
 
         var fechaOnly = DateOnly.FromDateTime(req.Fecha.Date);
 
-        var correlativo = await _context.Fardos
-            .CountAsync(f => f.IdAlmacen == req.IdAlmacen && f.Fecha == fechaOnly, ct) + 1;
+        // Usar el máximo numérico existente (no Count) para no reutilizar nombres tras eliminar.
+        var nombres = await _context.Fardos
+            .Where(f => f.IdAlmacen == req.IdAlmacen && f.Fecha == fechaOnly)
+            .Select(f => f.Nombre)
+            .ToListAsync(ct);
+
+        var maxNum = 0;
+        foreach (var nombre in nombres)
+        {
+            if (nombre.Length > 2 &&
+                nombre.StartsWith("F-", StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(nombre.AsSpan(2), out var n) &&
+                n > maxNum)
+            {
+                maxNum = n;
+            }
+        }
+
+        var correlativo = maxNum + 1;
 
         var fardo = new Fardo
         {

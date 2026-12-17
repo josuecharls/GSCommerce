@@ -1,0 +1,44 @@
+@inject IJSRuntime JS
+
+@if (hayTemporada)
+{
+    <button type="button"
+            class="btn-tema-temporada @(Compacto ? "btn-tema-temporada-compacto" : null) @(Flotante ? "btn-tema-temporada-flotante" : null)"
+            title="@(esTemporada ? "Volver a colores originales" : "Cambiar a tema de temporada")"
+            @onclick="AlternarAsync">
+        @if (Compacto || Flotante)
+        {
+            <i class="bi @(esTemporada ? "bi-palette" : "bi-stars")"></i>
+            <span class="btn-tema-temporada-label">@(esTemporada ? "Colores originales" : "Tema de temporada")</span>
+        }
+        else
+        {
+            @(esTemporada ? "Volver a colores originales" : "Cambiar a tema de temporada")
+        }
+    </button>
+}
+
+@code {
+    [Parameter] public bool Compacto { get; set; }
+    [Parameter] public bool Flotante { get; set; }
+
+    private bool hayTemporada;
+    private bool esTemporada;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        hayTemporada = await JS.InvokeAsync<bool>("gsTheme.temporadaDisponible");
+        var actual = await JS.InvokeAsync<string>("gsTheme.temaActual");
+        esTemporada = hayTemporada && actual != "default";
+        StateHasChanged();
+    }
+
+    private async Task AlternarAsync()
+    {
+        await JS.InvokeAsync<string>("gsTheme.alternar");
+        var actual = await JS.InvokeAsync<string>("gsTheme.temaActual");
+        esTemporada = actual != "default";
+    }
+}

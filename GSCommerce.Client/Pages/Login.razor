@@ -10,9 +10,20 @@
 @inject CustomAuthStateProvider AuthStateProvider
 
 <style>
+    .login-logo-wrap {
+        position: relative;
+        display: inline-block;
+    }
+
     .login-header img {
         width: 120px;
         margin-bottom: 15px;
+    }
+
+    .navidad-gorro,
+    .navidad-acebo,
+    .patrias-banderita {
+        display: none;
     }
 
     .login-header h1 {
@@ -81,14 +92,14 @@
         }
 
     .form-group input:focus {
-        border-color: #4fc3f7;
+        border-color: var(--gs-login-focus, #4fc3f7);
         outline: none;
     }
 
     .btn-login {
         width: 100%;
         padding: 12px;
-        background: linear-gradient(135deg, #4fc3f7, #1e88e5);
+        background: linear-gradient(135deg, var(--gs-login-btn-from, #4fc3f7), var(--gs-login-btn-to, #1e88e5));
         color: white;
         border: none;
         border-radius: 8px;
@@ -99,7 +110,7 @@
     }
 
         .btn-login:hover {
-            background: linear-gradient(135deg, #1e88e5, #4fc3f7);
+            background: linear-gradient(135deg, var(--gs-login-btn-to, #1e88e5), var(--gs-login-btn-from, #4fc3f7));
         }
 
     .error-message {
@@ -123,8 +134,17 @@
 else
 {
     <div class="login-header">
-        <img src="/imagen/LogoGSC.png" alt="Logo GSCommerce" />
-        <h1>Bienvenido a GSCommerce</h1>
+        <div class="login-logo-wrap">
+            <img src="/imagen/LogoGSC.png" alt="Logo GSCommerce" />
+            <img class="navidad-gorro" src="img/navidad/gorro.svg" alt="" />
+        </div>
+        <h1>
+            <img class="navidad-acebo" src="img/navidad/acebo.svg" alt="" />
+            <img class="patrias-banderita" src="img/fiestas-patrias/bandera.svg" alt="" />
+            Bienvenido a GSCommerce
+            <img class="patrias-banderita" src="img/fiestas-patrias/bandera.svg" alt="" />
+            <img class="navidad-acebo" src="img/navidad/acebo.svg" alt="" />
+        </h1>
         <p>Por favor, inicia sesión para continuar</p>
     </div>
 

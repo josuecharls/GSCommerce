@@ -15,45 +15,53 @@
     </div>
     <main>
         <div class="main">
-            <div class="top-row d-flex align-items-center px-3 py-2 shadow-sm bg-light" style="gap: 1rem;">
-                <div class="text-muted">
-                    <i class="bi bi-person-circle me-2"></i>
-                    <span class="fw-bold">@cargo</span>
+            <div class="top-row shadow-sm bg-light">
+                <div class="top-row-cargo text-muted" title="@cargo">
+                    <i class="bi bi-person-circle"></i>
+                    <span class="topbar-label fw-bold">@cargo</span>
+                    <span class="topbar-cargo-short fw-bold">@CargoCorto</span>
                 </div>
-                
-                @if (cargo == "ADMINISTRADOR" && !esContadorCentral)
-                {
-                    <NavLink class="topbar-item text-primary text-decoration-none" href="/diario-resumido">
-                        <i class="bi bi-file-earmark-check me-1"></i>Resumen Diario
-                    </NavLink>
-                    <NavLink class="topbar-item text-primary text-decoration-none" href="/hubs/configuracion">
-                        <i class="bi bi-gear me-1"></i>Configuración
-                    </NavLink>
-                    @if (userId == 4033)
+
+                <div class="top-row-links">
+                    @if (cargo == "ADMINISTRADOR" && !esContadorCentral)
                     {
-                        <NavLink class="topbar-item text-primary text-decoration-none" href="/correccion-vendedora" title="Corrección Vendedora">
-                            <i class="bi bi-person-gear me-1"></i>
-                            <span class="d-none d-lg-inline">Corrección Vendedora</span>
-                            <span class="d-inline d-lg-none">Vendedora</span>
+                        <NavLink class="topbar-item text-primary text-decoration-none" href="/diario-resumido" title="Resumen Diario">
+                            <i class="bi bi-file-earmark-check"></i>
+                            <span class="topbar-label">Resumen Diario</span>
+                        </NavLink>
+                        <NavLink class="topbar-item text-primary text-decoration-none" href="/hubs/configuracion" title="Configuración">
+                            <i class="bi bi-gear"></i>
+                            <span class="topbar-label">Configuración</span>
+                        </NavLink>
+                        @if (userId == 4033)
+                        {
+                            <NavLink class="topbar-item text-primary text-decoration-none" href="/correccion-vendedora" title="Corrección Vendedora">
+                                <i class="bi bi-person-gear"></i>
+                                <span class="topbar-label">Corrección Vendedora</span>
+                            </NavLink>
+                        }
+                    }
+                    @if (cargo == "CAJERO")
+                    {
+                        <NavLink class="topbar-item text-primary text-decoration-none" href="/diario-resumido" title="Resumen Diario">
+                            <i class="bi bi-file-earmark-check"></i>
+                            <span class="topbar-label">Resumen Diario</span>
                         </NavLink>
                     }
-                }
-                @if (cargo == "CAJERO")
-                {
-                    <NavLink class="topbar-item text-primary text-decoration-none" href="/diario-resumido">
-                        <i class="bi bi-file-earmark-check me-1"></i>Resumen Diario
-                    </NavLink>
-                }
-                @if (cargo == "ALMACEN")
-                {
-                    <NavLink class="topbar-item text-primary text-decoration-none" href="/stock">
-                        <i class="bi bi-box-seam me-1"></i>Stock
-                    </NavLink>
-                }
-                
-                <div class="ms-auto">
-                    <button class="btn btn-primary btn-sm" @onclick="Logout">
-                        <i class="bi bi-box-arrow-right"></i> Cerrar Sesión
+                    @if (cargo == "ALMACEN")
+                    {
+                        <NavLink class="topbar-item text-primary text-decoration-none" href="/stock" title="Stock">
+                            <i class="bi bi-box-seam"></i>
+                            <span class="topbar-label">Stock</span>
+                        </NavLink>
+                    }
+                </div>
+
+                <div class="top-row-logout">
+                    <TemaTemporadaToggle Compacto="true" />
+                    <button class="btn btn-primary btn-sm" @onclick="Logout" title="Cerrar Sesión">
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span class="topbar-label">Cerrar Sesión</span>
                     </button>
                 </div>
             </div>
@@ -148,6 +156,15 @@
     private string? cargo;
     private bool esContadorCentral;
     private int? userId;
+
+    private string CargoCorto => cargo?.ToUpperInvariant() switch
+    {
+        "ADMINISTRADOR" => "Admin",
+        "CAJERO" => "Cajero",
+        "ALMACEN" => "Almacén",
+        "CONTADOR" => "Contador",
+        _ => string.IsNullOrWhiteSpace(cargo) ? "" : cargo
+    };
 
     // Variables para alerta de stock crítico (CAJEROS)
     private List<StockDTO> articulosStockCritico = new();

@@ -102,11 +102,19 @@ namespace GSCommerce.Client.Services
             if (string.IsNullOrEmpty(userId))
                 return null;
 
-            var response = await _httpClient.GetAsync($"usuarios/info/{userId}");
-            if (!response.IsSuccessStatusCode)
-                return null;
+            try
+            {
+                var response = await _httpClient.GetAsync($"usuarios/info/{userId}");
+                if (!response.IsSuccessStatusCode)
+                    return null;
 
-            return await response.Content.ReadAsStringAsync();
+                return await response.Content.ReadAsStringAsync();
+            }
+            catch (Exception)
+            {
+                // API caída / sin red: no tumbar la UI
+                return null;
+            }
         }
 
         public async Task<bool> IsAuthenticated()

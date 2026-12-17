@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 430" fill="none">
+  <ellipse cx="160" cy="408" rx="92" ry="16" fill="#d7e6f2" opacity=".5"/>
+  <rect x="148" y="348" width="24" height="42" rx="4" fill="#7a4a28"/>
+  <path d="M160 28l54 78H106L160 28z" fill="#1f7a3a"/>
+  <path d="M160 78l70 92H90l70-92z" fill="#18703a"/>
+  <path d="M160 132l86 108H74l86-108z" fill="#146433"/>
+  <path d="M160 196l98 128H62l98-128z" fill="#0f5a2e"/>
+  <path d="M118 92c18 8 40 8 58 0" stroke="#f4f7fb" stroke-width="8" stroke-linecap="round"/>
+  <path d="M104 150c24 10 56 12 84 0" stroke="#eef5fb" stroke-width="9" stroke-linecap="round"/>
+  <path d="M90 214c28 12 70 14 104 0" stroke="#f4f7fb" stroke-width="10" stroke-linecap="round"/>
+  <path d="M78 286c32 14 84 16 124 2" stroke="#e8f1f8" stroke-width="11" stroke-linecap="round"/>
+  <path d="M160 18l8 16 18 2-14 12 4 18-16-10-16 10 4-18-14-12 18-2 8-16z" fill="#f5c542"/>
+  <circle cx="132" cy="128" r="7" fill="#d62828"/>
+  <circle cx="176" cy="168" r="7" fill="#f0c43a"/>
+  <circle cx="124" cy="198" r="7" fill="#f0c43a"/>
+  <circle cx="188" cy="214" r="7" fill="#d62828"/>
+  <circle cx="146" cy="248" r="7" fill="#d62828"/>
+  <circle cx="112" cy="276" r="7" fill="#f0c43a"/>
+  <circle cx="196" cy="286" r="7" fill="#d62828"/>
+  <circle cx="158" cy="312" r="7" fill="#f0c43a"/>
+  <path d="M108 150c20 40 8 90 24 140" stroke="#f6d56a" stroke-width="2" opacity=".8"/>
+  <path d="M196 156c-16 46-4 96-18 148" stroke="#f6d56a" stroke-width="2" opacity=".8"/>
+  <rect x="48" y="356" width="46" height="38" rx="3" fill="#d62828"/>
+  <rect x="66" y="356" width="10" height="38" fill="#f4c430"/>
+  <rect x="48" y="370" width="46" height="8" fill="#f4c430"/>
+  <path d="M71 356c-8-12-20-10-20-2 0 6 10 8 20 2 10 6 20 4 20-2 0-8-12-10-20 2z" fill="#f4c430"/>
+  <rect x="214" y="362" width="42" height="34" rx="3" fill="#f3efe6"/>
+  <rect x="230" y="362" width="9" height="34" fill="#d62828"/>
+  <rect x="214" y="374" width="42" height="7" fill="#d62828"/>
+  <path d="M235 362c-7-11-18-9-18-2 0 6 9 7 18 2 9 5 18 4 18-2 0-7-11-9-18 2z" fill="#d62828"/>
+</svg>

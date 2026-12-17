@@ -11,9 +11,11 @@
 @inject IJSRuntime JS
 
 <div class="fardos-page">
-    <h3 class="mb-3">
-        <i class="bi bi-box2-fill me-2"></i>Fardos
-    </h3>
+    <div class="fardos-header mb-3">
+        <h3 class="mb-0">
+            <i class="bi bi-box2-fill me-2"></i>Fardos
+        </h3>
+    </div>
 
     @if (!string.IsNullOrEmpty(mensaje))
     {
@@ -23,11 +25,11 @@
         </div>
     }
 
-    @* ===== FILTROS ===== *@
-    <div class="card mb-3 shadow-sm">
+    @* ===== FILTROS + ACCIONES (en PC van juntos) ===== *@
+    <div class="card mb-3 shadow-sm fardos-toolbar">
         <div class="card-body py-3">
-            <div class="row g-2 align-items-end">
-                <div class="col-12 col-md-5">
+            <div class="row g-2 align-items-end fardos-toolbar-row">
+                <div class="col-12 col-md-5 col-lg-3">
                     <label class="form-label mb-1 fw-semibold">Almacén</label>
                     <select class="form-select form-select-lg" @bind="idAlmacen" @bind:after="CargarLista">
                         @foreach (var a in almacenes)
@@ -36,15 +38,37 @@
                         }
                     </select>
                 </div>
-                <div class="col-8 col-md-4">
+                <div class="col-8 col-md-4 col-lg-2">
                     <label class="form-label mb-1 fw-semibold">Fecha</label>
                     <InputDate class="form-control form-control-lg" @bind-Value="fecha" @bind-Value:after="CargarLista" />
                 </div>
-                <div class="col-4 col-md-3">
-                    <button class="btn btn-outline-primary btn-lg w-100" @onclick="CargarLista" disabled="@cargando">
+                <div class="col-4 col-md-3 col-lg-auto">
+                    <button class="btn btn-outline-primary btn-lg w-100 fardos-btn-refresh" @onclick="CargarLista" disabled="@cargando" title="Actualizar">
                         <i class="bi bi-arrow-clockwise"></i>
                     </button>
                 </div>
+
+                @if (!modoEdicion)
+                {
+                    <div class="col-12 col-lg fardos-actions">
+                        <div class="fardos-actions-inner">
+                            <button class="btn btn-success btn-lg fardos-action-btn" @onclick="IniciarNuevo" disabled="@(idAlmacen <= 0)">
+                                <i class="bi bi-plus-circle me-1"></i> Nuevo fardo
+                            </button>
+                            <button class="btn btn-warning btn-lg fardos-action-btn" @onclick="ConfirmarFardos"
+                                    disabled="@(cargando || !hayPendientes)">
+                                <i class="bi bi-lock-fill me-1"></i> Confirmar
+                            </button>
+                            <button class="btn btn-info btn-lg text-white fardos-action-btn" @onclick="GenerarGre"
+                                    disabled="@(cargando || !hayConfirmados)">
+                                <i class="bi bi-file-earmark-text me-1"></i> GRE
+                            </button>
+                            <button class="btn btn-outline-dark btn-lg fardos-action-btn" @onclick="GenerarPdf" disabled="@(cargando || fardos.Count == 0)">
+                                <i class="bi bi-file-pdf me-1"></i> Generar PDF
+                            </button>
+                        </div>
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -52,121 +76,103 @@
     @if (modoEdicion)
     {
         @* ===== REGISTRO / EDICIÓN ===== *@
-        <div class="card mb-3 shadow-sm border-primary">
+        <div class="card mb-3 shadow-sm border-primary fardos-edit-card">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                 <span class="fw-bold">@(idFardoEditando.HasValue ? $"Editar {nombreFardoEditando}" : "Nuevo fardo")</span>
                 <button class="btn btn-sm btn-light" @onclick="CancelarEdicion">Cerrar</button>
             </div>
             <div class="card-body">
-                <label class="form-label fw-semibold">Código (escaneo / digitar)</label>
-                <div class="input-group input-group-lg mb-2">
-                    <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
-                    <input @ref="scanInput"
-                           class="form-control form-control-lg scan-field"
-                           @bind="codigoScan"
-                           @bind:event="oninput"
-                           @onkeydown="OnScanKeyDown"
-                           placeholder="Escanear código..."
-                           autocomplete="off"
-                           disabled="@procesandoScan" />
-                    <button class="btn btn-success btn-lg px-3" @onclick="ProcesarScan" disabled="@procesandoScan">
-                        <i class="bi bi-plus-lg"></i>
-                    </button>
-                </div>
-                @if (!string.IsNullOrEmpty(mensajeScan))
-                {
-                    <div class="small @(scanOk ? "text-success" : "text-danger") mb-2">@mensajeScan</div>
-                }
-
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="fw-semibold">Detalle</span>
-                    <span class="badge bg-dark fs-6">Total: @totalUnidades</span>
-                </div>
-
-                @if (lineas.Count == 0)
-                {
-                    <p class="text-muted small mb-0">Escanee códigos para agregar artículos.</p>
-                }
-                else
-                {
-                    <div class="table-responsive fardos-table-wrap">
-                        <table class="table table-sm table-striped align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th style="width:70px">Código</th>
-                                    <th>Descripción</th>
-                                    <th style="width:80px" class="text-center">Cant.</th>
-                                    <th style="width:44px"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var linea in lineas)
-                                {
-                                    <tr>
-                                        <td class="font-monospace">@linea.IdArticulo</td>
-                                        <td class="small">@linea.Descripcion</td>
-                                        <td>
-                                            <input type="number"
-                                                   class="form-control form-control-sm text-center"
-                                                   min="1"
-                                                   value="@linea.Cantidad"
-                                                   @onchange="e => OnCantidadChange(linea, e)" />
-                                        </td>
-                                        <td>
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => QuitarLinea(linea)" title="Quitar">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
-
-                <div class="d-grid gap-2 mt-3">
-                    <button class="btn btn-primary btn-lg" @onclick="GuardarFardo" disabled="@(guardando || lineas.Count == 0)">
-                        @if (guardando)
+                <div class="row g-3">
+                    <div class="col-12 col-lg-5">
+                        <label class="form-label fw-semibold">Código (escaneo / digitar)</label>
+                        <div class="input-group input-group-lg mb-2">
+                            <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                            <input @ref="scanInput"
+                                   class="form-control form-control-lg scan-field"
+                                   @bind="codigoScan"
+                                   @bind:event="oninput"
+                                   @onkeydown="OnScanKeyDown"
+                                   placeholder="Escanear código..."
+                                   autocomplete="off"
+                                   disabled="@procesandoScan" />
+                            <button class="btn btn-success btn-lg px-3" @onclick="ProcesarScan" disabled="@procesandoScan">
+                                <i class="bi bi-plus-lg"></i>
+                            </button>
+                        </div>
+                        @if (!string.IsNullOrEmpty(mensajeScan))
                         {
-                            <span class="spinner-border spinner-border-sm me-1"></span>
+                            <div class="small @(scanOk ? "text-success" : "text-danger") mb-2">@mensajeScan</div>
+                        }
+
+                        <div class="d-grid gap-2 mt-3 fardos-edit-actions">
+                            <button class="btn btn-primary btn-lg" @onclick="GuardarFardo" disabled="@(guardando || lineas.Count == 0)">
+                                @if (guardando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-save me-1"></i>
+                                }
+                                Guardar fardo
+                            </button>
+                            <button class="btn btn-outline-secondary btn-lg" @onclick="CancelarEdicion">Cancelar</button>
+                        </div>
+                    </div>
+
+                    <div class="col-12 col-lg-7">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold">Detalle</span>
+                            <span class="badge bg-dark fs-6">Total: @totalUnidades</span>
+                        </div>
+
+                        @if (lineas.Count == 0)
+                        {
+                            <p class="text-muted small mb-0">Escanee códigos para agregar artículos.</p>
                         }
                         else
                         {
-                            <i class="bi bi-save me-1"></i>
+                            <div class="table-responsive fardos-table-wrap">
+                                <table class="table table-sm table-striped align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width:90px">Código</th>
+                                            <th>Descripción</th>
+                                            <th style="width:90px" class="text-center">Cant.</th>
+                                            <th style="width:44px"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var linea in lineas)
+                                        {
+                                            <tr>
+                                                <td class="font-monospace">@linea.IdArticulo</td>
+                                                <td class="small">@linea.Descripcion</td>
+                                                <td>
+                                                    <input type="number"
+                                                           class="form-control form-control-sm text-center"
+                                                           min="1"
+                                                           value="@linea.Cantidad"
+                                                           @onchange="e => OnCantidadChange(linea, e)" />
+                                                </td>
+                                                <td>
+                                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => QuitarLinea(linea)" title="Quitar">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
                         }
-                        Guardar fardo
-                    </button>
-                    <button class="btn btn-outline-secondary btn-lg" @onclick="CancelarEdicion">Cancelar</button>
+                    </div>
                 </div>
             </div>
         </div>
     }
     else
     {
-        @* ===== ACCIONES PRINCIPALES ===== *@
-        <div class="d-grid gap-2 mb-3">
-            <button class="btn btn-success btn-lg" @onclick="IniciarNuevo" disabled="@(idAlmacen <= 0)">
-                <i class="bi bi-plus-circle me-1"></i> Nuevo fardo
-            </button>
-            <div class="row g-2">
-                <div class="col-6">
-                    <button class="btn btn-warning btn-lg w-100" @onclick="ConfirmarFardos"
-                            disabled="@(cargando || !hayPendientes)">
-                        <i class="bi bi-lock-fill me-1"></i> Confirmar
-                    </button>
-                </div>
-                <div class="col-6">
-                    <button class="btn btn-info btn-lg w-100 text-white" @onclick="GenerarGre"
-                            disabled="@(cargando || !hayConfirmados)">
-                        <i class="bi bi-file-earmark-text me-1"></i> GRE
-                    </button>
-                </div>
-            </div>
-            <button class="btn btn-outline-dark btn-lg" @onclick="GenerarPdf" disabled="@(cargando || fardos.Count == 0)">
-                <i class="bi bi-file-pdf me-1"></i> Generar PDF
-            </button>
-        </div>
-
         @* ===== LISTADO ===== *@
         @if (cargando)
         {
@@ -180,43 +186,46 @@
         }
         else
         {
-            @foreach (var f in fardos)
-            {
-                <div class="card mb-2 shadow-sm @(f.Estado == "C" ? "border-success" : "")">
-                    <div class="card-body py-2 px-3">
-                        <div class="d-flex justify-content-between align-items-start">
-                            <div>
-                                <div class="fw-bold">@f.Nombre</div>
-                                <div class="small text-muted">
-                                    @f.FechaRegistro.ToString("dd/MM HH:mm")
-                                    · @f.TotalUnidades und.
-                                    · @(f.Detalles?.Count ?? 0) ítems
+            @* Móvil: cards apiladas / PC: grilla *@
+            <div class="fardos-list">
+                @foreach (var f in fardos)
+                {
+                    <div class="card shadow-sm fardos-item @(f.Estado == "C" ? "border-success" : "")">
+                        <div class="card-body py-2 px-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-bold">@f.Nombre</div>
+                                    <div class="small text-muted">
+                                        @f.FechaRegistro.ToString("dd/MM HH:mm")
+                                        · @f.TotalUnidades und.
+                                        · @(f.Detalles?.Count ?? 0) ítems
+                                    </div>
                                 </div>
+                                <span class="badge @(f.Estado == "C" ? "bg-success" : "bg-secondary")">
+                                    @(f.Estado == "C" ? "Confirmado" : "Registro")
+                                </span>
                             </div>
-                            <span class="badge @(f.Estado == "C" ? "bg-success" : "bg-secondary")">
-                                @(f.Estado == "C" ? "Confirmado" : "Registro")
-                            </span>
+                            @if (f.Estado == "R")
+                            {
+                                <div class="mt-2 d-flex gap-2">
+                                    <button class="btn btn-sm btn-primary flex-fill" @onclick="() => EditarFardo(f)">
+                                        <i class="bi bi-pencil"></i> Editar
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarFardo(f)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-outline-secondary mt-2 w-100" @onclick="() => VerDetalle(f)">
+                                    <i class="bi bi-eye"></i> Ver detalle
+                                </button>
+                            }
                         </div>
-                        @if (f.Estado == "R")
-                        {
-                            <div class="mt-2 d-flex gap-2">
-                                <button class="btn btn-sm btn-primary flex-fill" @onclick="() => EditarFardo(f)">
-                                    <i class="bi bi-pencil"></i> Editar
-                                </button>
-                                <button class="btn btn-sm btn-outline-danger" @onclick="() => EliminarFardo(f)">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </div>
-                        }
-                        else
-                        {
-                            <button class="btn btn-sm btn-outline-secondary mt-2 w-100" @onclick="() => VerDetalle(f)">
-                                <i class="bi bi-eye"></i> Ver detalle
-                            </button>
-                        }
                     </div>
-                </div>
-            }
+                }
+            </div>
         }
     }
 
@@ -224,7 +233,7 @@
     @if (fardoVista != null)
     {
         <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.4)">
-            <div class="modal-dialog modal-dialog-scrollable">
+            <div class="modal-dialog modal-dialog-scrollable modal-lg">
                 <div class="modal-content">
                     <div class="modal-header">
                         <h5 class="modal-title">@fardoVista.Nombre</h5>
@@ -258,6 +267,7 @@
 </div>
 
 <style>
+    /* ===== Móvil (default) ===== */
     .fardos-page {
         max-width: 640px;
         margin: 0 auto;
@@ -276,10 +286,89 @@
     .fardos-page .btn-lg {
         min-height: 48px;
     }
+    .fardos-actions-inner {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+    }
+    .fardos-actions-inner .fardos-action-btn:first-child,
+    .fardos-actions-inner .fardos-action-btn:last-child {
+        grid-column: 1 / -1;
+    }
+    .fardos-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .fardos-edit-actions {
+        order: 2;
+    }
+
+    /* ===== Tablet / PC ===== */
+    @@media (min-width: 992px) {
+        .fardos-page {
+            max-width: 1100px;
+            margin: 0;
+            padding-right: 0.5rem;
+        }
+        .fardos-page .btn-lg {
+            min-height: 42px;
+            font-size: 0.95rem;
+        }
+        .fardos-btn-refresh {
+            min-width: 48px;
+        }
+        .fardos-actions {
+            margin-top: 0 !important;
+        }
+        .fardos-actions-inner {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0;
+            justify-content: flex-end;
+            align-items: stretch;
+        }
+        .fardos-actions-inner .fardos-action-btn {
+            grid-column: auto;
+            width: auto;
+            flex: 0 0 auto;
+            white-space: nowrap;
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+        .fardos-list {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+        .fardos-table-wrap {
+            max-height: 55vh;
+        }
+        .fardos-edit-actions {
+            display: flex !important;
+            flex-direction: row;
+            gap: 0.5rem;
+        }
+        .fardos-edit-actions .btn {
+            flex: 1;
+        }
+    }
+
+    @@media (min-width: 1200px) {
+        .fardos-page {
+            max-width: 1200px;
+        }
+        .fardos-list {
+            grid-template-columns: repeat(3, 1fr);
+        }
+    }
 </style>
 
 @code {
     private const int IdUsuarioSistemas = 4033;
+    private const int IdUsuarioFardosExtra = 4023;
     private List<AlmacenDTO> almacenes = new();
     private List<FardoDTO> fardos = new();
     private int idAlmacen;
@@ -292,6 +381,7 @@
     private bool mensajeError;
 
     private bool modoEdicion;
+    private bool enfocarScan;
     private int? idFardoEditando;
     private string nombreFardoEditando = string.Empty;
     private List<FardoDetalleDTO> lineas = new();
@@ -305,10 +395,14 @@
     private bool hayPendientes => fardos.Any(f => f.Estado == "R");
     private bool hayConfirmados => fardos.Any(f => f.Estado == "C");
 
+    private static bool PuedeAccederFardos(string? cargo, int? userId) =>
+        cargo == "ALMACEN" || userId == IdUsuarioFardosExtra || userId == IdUsuarioSistemas;
+
     protected override async Task OnInitializedAsync()
     {
         var userId = await AuthService.GetUserId();
-        if (userId != IdUsuarioSistemas)
+        var cargo = await AuthService.GetUserCargo();
+        if (!PuedeAccederFardos(cargo, userId))
         {
             Navigation.NavigateTo("/", replace: true);
             return;
@@ -336,10 +430,13 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (modoEdicion)
-        {
-            try { await scanInput.FocusAsync(); } catch { /* ignore */ }
-        }
+        // Solo enfocar el escáner cuando se pide (nuevo/editar/tras scan),
+        // no en cada render: si no, roba el foco al editar cantidades.
+        if (!enfocarScan)
+            return;
+
+        enfocarScan = false;
+        try { await scanInput.FocusAsync(); } catch { /* ignore */ }
     }
 
     private async Task CargarLista()
@@ -365,6 +462,7 @@
     private void IniciarNuevo()
     {
         modoEdicion = true;
+        enfocarScan = true;
         idFardoEditando = null;
         nombreFardoEditando = string.Empty;
         lineas = new();
@@ -375,6 +473,7 @@
     private void EditarFardo(FardoDTO f)
     {
         modoEdicion = true;
+        enfocarScan = true;
         idFardoEditando = f.IdFardo;
         nombreFardoEditando = f.Nombre;
         lineas = f.Detalles.Select(d => new FardoDetalleDTO
@@ -447,8 +546,8 @@
         finally
         {
             procesandoScan = false;
+            enfocarScan = true;
             StateHasChanged();
-            try { await scanInput.FocusAsync(); } catch { /* ignore */ }
         }
     }
 
